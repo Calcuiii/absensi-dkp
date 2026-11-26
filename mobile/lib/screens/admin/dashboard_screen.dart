@@ -5,6 +5,7 @@ import '../../models/models.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
 import '../../widgets/desk_widgets.dart';
+import '../../widgets/marine_widgets.dart';
 import 'participant_detail_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
@@ -47,24 +48,36 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             detail: 'Senin, 26 Oktober 2026',
           ),
           const SizedBox(height: 22),
-          DecoratedBox(
-            decoration: const BoxDecoration(
-              color: AppColors.navy,
-              borderRadius: BorderRadius.all(Radius.circular(12)),
-            ),
+          MarinePanel(
+            dark: true,
             child: Padding(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.all(20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Sudah presensi masuk',
-                    style: type.bodyMedium?.copyWith(color: AppColors.paleBlue),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Sudah presensi masuk',
+                          style: type.bodyMedium?.copyWith(
+                            color: AppColors.paleBlue,
+                          ),
+                        ),
+                      ),
+                      const Icon(
+                        Icons.assignment_turned_in_outlined,
+                        color: AppColors.paleBlue,
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 6),
                   Text(
                     '$arrived dari ${adminParticipants.length} peserta',
-                    style: type.titleLarge?.copyWith(color: AppColors.white),
+                    style: type.headlineMedium?.copyWith(
+                      color: AppColors.white,
+                      fontSize: 28,
+                    ),
                   ),
                   const SizedBox(height: 14),
                   LinearProgressIndicator(
@@ -73,6 +86,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         : arrived / adminParticipants.length,
                     color: AppColors.cyan,
                     backgroundColor: const Color(0xFF45617E),
+                    borderRadius: const BorderRadius.all(Radius.circular(4)),
                     semanticsLabel:
                         '$arrived dari ${adminParticipants.length} peserta tercatat masuk',
                   ),
@@ -81,20 +95,48 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
           ),
           const SizedBox(height: 13),
-          Wrap(
-            spacing: 15,
-            runSpacing: 6,
-            children: [
-              Text('$absent belum masuk'),
-              Text(
-                '$late terlambat',
-                style: const TextStyle(color: AppColors.warning),
-              ),
-              Text(
-                '$excused izin/sakit',
-                style: const TextStyle(color: AppColors.info),
-              ),
-            ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final stacked =
+                  constraints.maxWidth < 266 ||
+                  MediaQuery.textScalerOf(context).scale(14) > 18;
+              final width = stacked
+                  ? constraints.maxWidth
+                  : (constraints.maxWidth - 16) / 3;
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  SizedBox(
+                    width: width,
+                    child: _StatusCount(
+                      value: absent,
+                      label: 'Belum masuk',
+                      color: AppColors.muted,
+                      background: AppColors.white,
+                    ),
+                  ),
+                  SizedBox(
+                    width: width,
+                    child: _StatusCount(
+                      value: late,
+                      label: 'Terlambat',
+                      color: AppColors.warning,
+                      background: const Color(0xFFFFF4E7),
+                    ),
+                  ),
+                  SizedBox(
+                    width: width,
+                    child: _StatusCount(
+                      value: excused,
+                      label: 'Izin/sakit',
+                      color: AppColors.info,
+                      background: const Color(0xFFE8F2FF),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 28),
           const SectionTitle(title: 'Peserta'),
@@ -128,4 +170,48 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       ),
     );
   }
+}
+
+class _StatusCount extends StatelessWidget {
+  const _StatusCount({
+    required this.value,
+    required this.label,
+    required this.color,
+    required this.background,
+  });
+
+  final int value;
+  final String label;
+  final Color color;
+  final Color background;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: background,
+      borderRadius: BorderRadius.circular(15),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 11),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '$value',
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(color: color),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }

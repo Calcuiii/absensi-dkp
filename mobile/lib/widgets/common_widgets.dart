@@ -35,11 +35,21 @@ class PageShell extends StatelessWidget {
             ),
       body: SafeArea(
         top: title == null,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: child,
+        child: DecoratedBox(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFFE6F0FE), AppColors.background],
+              stops: [0, .24],
+            ),
+          ),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: child,
+            ),
           ),
         ),
       ),
@@ -62,8 +72,12 @@ class AppLogo extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: AppColors.navy,
-        borderRadius: BorderRadius.circular(size * .18),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppColors.ocean, AppColors.navy],
+        ),
+        borderRadius: BorderRadius.circular(size * .26),
       ),
       child: Icon(
         Icons.sailing_outlined,

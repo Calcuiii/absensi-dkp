@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/demo_data.dart';
 import '../../models/models.dart';
 import '../../theme/app_theme.dart';
-import '../../widgets/common_widgets.dart';
+import '../../widgets/marine_widgets.dart';
 import 'access_check_screen.dart';
 
 class LoginScreen extends StatelessWidget {
@@ -24,7 +24,8 @@ class LoginScreen extends StatelessWidget {
     final type = Theme.of(context).textTheme;
     return Scaffold(
       body: SafeArea(
-        child: Center(
+        child: Align(
+          alignment: const Alignment(0, -.52),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 500),
             child: SingleChildScrollView(
@@ -32,87 +33,46 @@ class LoginScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Row(
-                    children: [
-                      AppLogo(size: 40),
-                      SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          'SI-MELAYUR',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 16,
+                  const BrandMasthead(),
+                  const SizedBox(height: 20),
+                  AspectRatio(
+                    aspectRatio: 1.32,
+                    child: MarinePanel(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) => Center(
+                          child: LayurIllustration(
+                            size: constraints.maxHeight - 20,
                           ),
                         ),
                       ),
-                    ],
+                    ),
                   ),
                   const SizedBox(height: 24),
-                  DecoratedBox(
-                    decoration: const BoxDecoration(
-                      color: AppColors.navy,
-                      borderRadius: BorderRadius.all(Radius.circular(12)),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(23, 28, 23, 24),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SizedBox(
-                            width: 38,
-                            child: Divider(color: AppColors.cyan, thickness: 3),
-                          ),
-                          const SizedBox(height: 19),
-                          Semantics(
-                            header: true,
-                            child: Text(
-                              'Presensi magang',
-                              style: type.headlineMedium?.copyWith(
-                                color: AppColors.white,
-                                fontSize: 38,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          Text(
-                            'Dinas Kelautan dan Perikanan\nProvinsi Jawa Timur',
-                            style: type.bodyMedium?.copyWith(
-                              color: AppColors.paleBlue,
-                            ),
-                          ),
-                          const SizedBox(height: 24),
-                          const Divider(color: Color(0xFF517394)),
-                          const SizedBox(height: 12),
-                          Text(
-                            'Magang, KP, dan PKL',
-                            style: type.labelLarge?.copyWith(
-                              color: AppColors.paleBlue,
-                            ),
-                          ),
-                        ],
-                      ),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      'Presensi magang',
+                      style: type.headlineMedium?.copyWith(fontSize: 34),
                     ),
                   ),
-                  const SizedBox(height: 26),
+                  const SizedBox(height: 6),
                   Text(
-                    onSignIn == null
-                        ? 'Pilih tampilan demo'
-                        : 'Masuk ke aplikasi',
-                    style: type.titleLarge,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    onSignIn == null ? 'Jelajahi fitur dengan data contoh.' : 'Gunakan akun Google yang sama dengan akun di SI-MELAYUR.',
+                    'Untuk peserta magang, KP, dan PKL di DKP Jawa Timur.',
                     style: type.bodyMedium?.copyWith(color: AppColors.muted),
                   ),
-                  const SizedBox(height: 18),
-                  if (onSignIn != null)
+                  const SizedBox(height: 24),
+                  if (onSignIn != null) ...[
+                    Text(
+                      'Gunakan akun Google yang sama dengan akun di SI-MELAYUR.',
+                      style: type.bodyMedium?.copyWith(color: AppColors.muted),
+                    ),
+                    const SizedBox(height: 12),
                     ElevatedButton.icon(
                       onPressed: busy ? null : onSignIn,
                       icon: const Icon(Icons.account_circle_outlined, size: 21),
                       label: const Text('Masuk dengan Google'),
-                    )
-                  else ...[
+                    ),
+                  ] else ...[
                     ElevatedButton(
                       onPressed: () => _openDemo(context, demoRole),
                       child: Text(

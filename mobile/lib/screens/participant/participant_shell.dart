@@ -22,11 +22,11 @@ class _ParticipantShellState extends State<ParticipantShell> {
   void initState() {
     super.initState();
 
-    _pages = const [
-      HomeScreen(),
-      HistoryScreen(),
-      PermissionScreen(),
-      ProfileScreen(),
+    _pages = [
+      HomeScreen(onOpenProfile: () => _onNavigationTap(3)),
+      const HistoryScreen(),
+      const PermissionScreen(),
+      const ProfileScreen(),
     ];
   }
 

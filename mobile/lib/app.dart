@@ -14,7 +14,7 @@ class SiMelayurApp extends StatelessWidget {
       builder: (context, child) => Column(
         children: [
           const Material(
-            color: Color(0xFFFFE6A6),
+            color: AppColors.paleBlue,
             child: SafeArea(
               bottom: false,
               child: SizedBox(
@@ -24,7 +24,11 @@ class SiMelayurApp extends StatelessWidget {
                   child: Text(
                     'MODE DEMO • DATA CONTOH',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 11, color: Colors.black87),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.navy,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),

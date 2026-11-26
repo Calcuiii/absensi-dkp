@@ -6,7 +6,7 @@ class AppColors {
   static const navy = Color(0xFF0C2340);
   static const teal = Color(0xFF0D9E8A);
   static const cyan = Color(0xFF38BDF8);
-  static const background = Color(0xFFF4F7FB);
+  static const background = Color(0xFFF5F8FC);
   static const paleBlue = Color(0xFFE8F0FB);
   static const white = Colors.white;
   static const muted = Color(0xFF48627D);
@@ -30,11 +30,11 @@ class AppTheme {
       error: AppColors.danger,
     );
     const shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.all(Radius.circular(10)),
+      borderRadius: BorderRadius.all(Radius.circular(14)),
     );
     const fieldBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.all(Radius.circular(10)),
-      borderSide: BorderSide(color: AppColors.muted),
+      borderRadius: BorderRadius.all(Radius.circular(14)),
+      borderSide: BorderSide(color: Color(0xFF8294AA)),
     );
     final base = ThemeData(useMaterial3: true, colorScheme: colors);
     final type = base.textTheme.apply(
@@ -45,7 +45,7 @@ class AppTheme {
       scaffoldBackgroundColor: AppColors.background,
       textTheme: type.copyWith(
         headlineMedium: type.headlineMedium!.copyWith(
-          fontSize: 32,
+          fontSize: 30,
           height: 1.12,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.8,
@@ -83,7 +83,7 @@ class AppTheme {
         border: fieldBorder,
         enabledBorder: fieldBorder,
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.all(Radius.circular(10)),
+          borderRadius: BorderRadius.all(Radius.circular(14)),
           borderSide: BorderSide(color: AppColors.ocean, width: 2),
         ),
       ),
@@ -118,8 +118,8 @@ class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(12)),
-          side: BorderSide(color: AppColors.border),
+          borderRadius: BorderRadius.all(Radius.circular(24)),
+          side: BorderSide(color: Color(0xFFDFE8F3)),
         ),
       ),
       dividerTheme: const DividerThemeData(

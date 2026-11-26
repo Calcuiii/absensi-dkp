@@ -5,6 +5,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/attendance_map_view.dart';
 import '../../widgets/common_widgets.dart';
 import '../../widgets/desk_widgets.dart';
+import '../../widgets/marine_widgets.dart';
 
 /// Shows only the account and records returned by the server.
 class ConnectedDashboard extends StatefulWidget {
@@ -83,11 +84,14 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(22, 25, 22, 30),
                 children: [
-                  DeskHeading(
-                    title: tabs[_index],
-                    detail: _index == 0 ? _name : null,
-                    action: _index < 2 ? _refreshButton() : null,
-                  ),
+                  if (_index == 0 && !_admin && widget.historyLoaded)
+                    BrandMasthead(action: _refreshButton())
+                  else
+                    DeskHeading(
+                      title: tabs[_index],
+                      detail: _index == 0 ? _name : null,
+                      action: _index < 2 ? _refreshButton() : null,
+                    ),
                   if (widget.busy)
                     const Padding(
                       padding: EdgeInsets.only(top: 12),
@@ -98,7 +102,7 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
                   if (widget.error != null)
                     _message(widget.error!, error: true),
                   if (widget.notice != null) _message(widget.notice!),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 18),
                   if (_index == 0)
                     ...(_admin ? _adminHome() : _participantHome()),
                   if (_index == 1) ..._history(),
@@ -164,9 +168,10 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
     return [
       if (widget.historyLoaded)
         AttendanceJournal(
-          date: '${attendanceDate(_now)} • WIB',
+          date: attendanceDate(_now),
           checkIn: checkIn,
           checkOut: checkOut,
+          participantName: _name,
           action: checkOut == null
               ? ElevatedButton.icon(
                   onPressed: widget.busy
@@ -215,19 +220,23 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
     ),
     const SizedBox(height: 10),
     if (widget.historyLoaded) ...[
-      InfoCard(
-        child: Column(
-          children: [
-            _totalRow(
-              'Presensi masuk',
-              _todayRecords.where((r) => _time(r['checkIn']) != null).length,
-            ),
-            const Divider(),
-            _totalRow(
-              'Presensi pulang',
-              _todayRecords.where((r) => _time(r['checkOut']) != null).length,
-            ),
-          ],
+      MarinePanel(
+        dark: true,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+          child: Column(
+            children: [
+              _totalRow(
+                'Presensi masuk',
+                _todayRecords.where((r) => _time(r['checkIn']) != null).length,
+              ),
+              const Divider(color: Color(0xFF7997B8)),
+              _totalRow(
+                'Presensi pulang',
+                _todayRecords.where((r) => _time(r['checkOut']) != null).length,
+              ),
+            ],
+          ),
         ),
       ),
       const SizedBox(height: 15),
@@ -246,8 +255,12 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
 
   Widget _totalRow(String label, int value) => ListTile(
     contentPadding: EdgeInsets.zero,
-    title: Text(label),
-    trailing: Text('$value', style: Theme.of(context).textTheme.titleLarge),
+    title: Text(label, style: const TextStyle(color: AppColors.paleBlue)),
+    trailing: Text(
+      '$value',
+      style: Theme.of(context).textTheme.titleLarge
+          ?.copyWith(color: AppColors.white),
+    ),
   );
 
   List<Widget> _history() => [

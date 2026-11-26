@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/models.dart';
 import '../theme/app_theme.dart';
 import 'common_widgets.dart';
+import 'marine_widgets.dart';
 
 String attendanceDate(DateTime date) {
   const days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
@@ -72,6 +73,7 @@ class AttendanceJournal extends StatelessWidget {
     required this.checkIn,
     required this.checkOut,
     this.action,
+    this.participantName,
     this.showCompletion = true,
   });
 
@@ -79,6 +81,7 @@ class AttendanceJournal extends StatelessWidget {
   final String? checkIn;
   final String? checkOut;
   final Widget? action;
+  final String? participantName;
   final bool showCompletion;
 
   @override
@@ -89,32 +92,46 @@ class AttendanceJournal extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 14),
-            decoration: const BoxDecoration(
-              color: AppColors.navy,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(11)),
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.today_outlined,
-                  color: AppColors.white,
-                  size: 18,
+          if (participantName != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(7, 7, 7, 0),
+              child: AttendanceCover(
+                date: date,
+                name: participantName!,
+                inProgress: checkIn != null,
+                completed: checkOut != null,
+              ),
+            )
+          else
+            MarinePanel(
+              dark: true,
+              radius: 0,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 17,
+                  vertical: 14,
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    date,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.today_outlined,
                       color: AppColors.white,
+                      size: 18,
                     ),
-                  ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        date,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.white,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
           Padding(
             padding: const EdgeInsets.all(17),
             child: Column(
@@ -161,7 +178,9 @@ class AttendanceJournal extends StatelessWidget {
                 if (action != null) ...[
                   const SizedBox(height: 18),
                   action!,
-                ] else if (showCompletion && checkOut != null) ...[
+                ] else if (showCompletion &&
+                    participantName == null &&
+                    checkOut != null) ...[
                   const SizedBox(height: 16),
                   Text(
                     'Presensi hari ini lengkap.',
@@ -190,12 +209,26 @@ class _TimeSlot extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(
-        label,
-        style: const TextStyle(
-          color: AppColors.muted,
-          fontWeight: FontWeight.w600,
-        ),
+      Row(
+        children: [
+          Icon(
+            label == 'Masuk'
+                ? Icons.south_east_rounded
+                : Icons.north_east_rounded,
+            color: AppColors.ocean,
+            size: 16,
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: AppColors.muted,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
       ),
       const SizedBox(height: 5),
       if (time == null)
