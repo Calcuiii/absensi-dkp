@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
+import '../../widgets/desk_widgets.dart';
 import '../common/login_screen.dart';
 
 class AdminProfileScreen extends StatelessWidget {
@@ -16,7 +17,11 @@ class AdminProfileScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
           children: [
-            _buildProfileHeader(),
+            const AccountHeading(
+              name: 'Budi Santoso, S.Pi',
+              email: 'budi.santoso@dkp.jatimprov.go.id',
+              initials: 'BS',
+            ),
             const SizedBox(height: 24),
 
             _buildInformationCard(),
@@ -34,51 +39,6 @@ class AdminProfileScreen extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildProfileHeader() {
-    return Column(
-      children: [
-        Container(
-          width: 88,
-          height: 88,
-          decoration: BoxDecoration(
-            color: AppColors.paleBlue,
-            borderRadius: BorderRadius.circular(28),
-          ),
-          child: const Center(
-            child: Text(
-              'BS',
-              style: TextStyle(
-                color: AppColors.ocean,
-                fontSize: 26,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-        const Text(
-          'Budi Santoso, S.Pi',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: AppColors.navy,
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 6),
-        const Text(
-          'budi.santoso@dkp.jatimprov.go.id',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: AppColors.muted,
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ],
     );
   }
 

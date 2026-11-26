@@ -79,7 +79,7 @@ void main() {
     (tester) async {
       await show(tester);
       expect(find.text('Peserta Terverifikasi'), findsOneWidget);
-      expect(find.text('--:--'), findsNWidgets(2));
+      expect(find.text('Belum tercatat'), findsNWidgets(2));
       expect(find.text('Andi Pratama'), findsNothing);
       expect(tester.takeException(), isNull);
       if (const bool.fromEnvironment('SAVE_DASHBOARD_PREVIEW')) {

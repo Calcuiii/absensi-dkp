@@ -23,7 +23,21 @@ flutter pub get
 flutter run --dart-define=APP_MODE=demo
 ```
 
-Tambahkan `--dart-define=DEMO_ROLE=admin` untuk demo admin. Demo menggunakan data contoh dan tidak memerlukan API atau akun Firebase.
+Pilih **Buka demo peserta** atau **Buka demo admin** di layar awal. Demo menggunakan data contoh dan tidak memerlukan API atau akun Firebase. Tambahkan `--dart-define=DEMO_ROLE=admin` jika ingin pilihan admin tampil sebagai tombol utama.
+
+### Pratinjau di Android Studio
+
+1. Buka folder `mobile/` dari branch yang sedang dikerjakan. Jika Android Studio meminta lokasi Flutter SDK, pilih `C:\dev\si-melayur\flutter`.
+2. Buka **Device Manager** dan jalankan **Medium Phone**.
+3. Di terminal PowerShell Android Studio, jalankan perintah ini dari folder `mobile/`.
+
+   ```powershell
+   . ..\scripts\dev-env.ps1
+   flutter pub get
+   flutter run --dart-define=APP_MODE=demo
+   ```
+
+   Pilih **Buka demo peserta** atau **Buka demo admin** di layar awal. Selagi proses `flutter run` berjalan, tekan `r` setelah menyimpan perubahan Dart untuk hot reload atau `R` untuk hot restart. Jika beberapa perangkat tersambung, gunakan `flutter devices` lalu tambahkan `-d <id-perangkat>` ke perintah `flutter run`.
 
 ## Menjalankan integrasi lokal
 

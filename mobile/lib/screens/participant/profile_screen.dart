@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/demo_data.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
+import '../../widgets/desk_widgets.dart';
 import '../common/login_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -39,69 +40,14 @@ class ProfileScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
-          // =========================
-          // PROFILE HEADER
-          // =========================
-          Container(
-            padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
-            decoration: BoxDecoration(
-              color: AppColors.white,
-              borderRadius: BorderRadius.circular(22),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.navy.withValues(alpha: 0.06),
-                  blurRadius: 18,
-                  offset: const Offset(0, 7),
-                ),
-              ],
-            ),
-            child: Column(
-              children: [
-                Container(
-                  width: 82,
-                  height: 82,
-                  decoration: BoxDecoration(
-                    color: AppColors.paleBlue,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: AppColors.cyan.withValues(alpha: 0.25),
-                      width: 5,
-                    ),
-                  ),
-                  child: Center(
-                    child: Text(
-                      initials,
-                      style: const TextStyle(
-                        fontSize: 25,
-                        fontWeight: FontWeight.w900,
-                        color: AppColors.ocean,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  participant.name,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.navy,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Text(
-                  participant.email,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: AppColors.muted, fontSize: 12),
-                ),
-                const SizedBox(height: 12),
-                const StatusPill(
-                  text: 'Peserta Aktif',
-                  icon: Icons.check_circle_outline,
-                  color: AppColors.success,
-                ),
-              ],
+          AccountHeading(
+            name: participant.name,
+            email: participant.email,
+            initials: initials,
+            status: const StatusPill(
+              text: 'Peserta aktif',
+              icon: Icons.check_circle_outline,
+              color: AppColors.success,
             ),
           ),
 

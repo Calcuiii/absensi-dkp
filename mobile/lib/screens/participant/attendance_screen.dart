@@ -4,6 +4,8 @@ import 'package:latlong2/latlong.dart';
 import '../../models/models.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/attendance_map_view.dart';
+import '../../widgets/common_widgets.dart';
+import '../../widgets/desk_widgets.dart';
 
 class AttendanceScreen extends StatefulWidget {
   const AttendanceScreen({super.key, this.stage = AttendanceType.checkIn});
@@ -128,79 +130,26 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   Widget build(BuildContext context) {
     final isCheckIn = widget.stage == AttendanceType.checkIn;
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Column(
-          children: [
-            _buildHeader(isCheckIn),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildLocationCard(),
-                    const SizedBox(height: 18),
-                    _buildLocationStatus(),
-                    const SizedBox(height: 18),
-                    _buildAttendanceInfo(isCheckIn),
-                    const SizedBox(height: 24),
-                    _buildConfirmButton(),
-                    const SizedBox(height: 12),
-                    _buildDemoSelector(),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHeader(bool isCheckIn) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [AppColors.navy, AppColors.ocean],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
-      ),
-      child: Row(
+    return PageShell(
+      title: 'Presensi',
+      showBack: true,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(22, 14, 22, 30),
         children: [
-          IconButton(
-            onPressed: () => Navigator.of(context).pop(),
-            style: IconButton.styleFrom(
-              backgroundColor: Colors.white.withValues(alpha: 0.12),
-            ),
-            icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+          DeskHeading(
+            title: isCheckIn ? 'Presensi masuk' : 'Presensi pulang',
+            detail: 'DKP Provinsi Jawa Timur',
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  isCheckIn ? 'Presensi Masuk' : 'Presensi Keluar',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 21,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Pastikan berada di area DKP Jawa Timur',
-                  style: TextStyle(color: Colors.white70, fontSize: 13),
-                ),
-              ],
-            ),
-          ),
+          const SizedBox(height: 18),
+          _buildLocationStatus(),
+          const SizedBox(height: 12),
+          _buildLocationCard(),
+          const SizedBox(height: 16),
+          _buildConfirmButton(),
+          const SizedBox(height: 20),
+          _buildAttendanceInfo(isCheckIn),
+          const SizedBox(height: 14),
+          _buildDemoSelector(),
         ],
       ),
     );
@@ -212,16 +161,21 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
     // Titik simulasi posisi pengguna berdasarkan state pengujian
     final userPos = switch (_state) {
-      LocationCheckState.outsideArea =>
-        const LatLng(-7.338000, 112.739000), // Di luar radius
+      LocationCheckState.outsideArea => const LatLng(
+        -7.338000,
+        112.739000,
+      ), // Di luar radius
       _ => const LatLng(-7.328500, 112.729300), // Berada di dalam radius kantor
     };
 
+    final hasPosition =
+        _state == LocationCheckState.outsideArea ||
+        _state == LocationCheckState.valid;
     final isInside = _state != LocationCheckState.outsideArea;
 
     return AttendanceMapView(
       officeLocation: officeLocation,
-      userLocation: userPos,
+      userLocation: hasPosition ? userPos : null,
       radiusMeters: 100.0,
       isUserInside: isInside,
       officeName: 'DKP Provinsi Jawa Timur',
@@ -237,7 +191,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: data.background,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(color: data.color.withValues(alpha: 0.16)),
       ),
       child: Row(
@@ -289,20 +243,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   }
 
   Widget _buildAttendanceInfo(bool isCheckIn) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
+    final nowWib = DateTime.now().toUtc().add(const Duration(hours: 7));
+    return InfoCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -324,7 +266,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           _InfoRow(
             icon: Icons.calendar_today_rounded,
             label: 'Tanggal',
-            value: '26 Oktober 2026',
+            value: attendanceDate(nowWib),
           ),
           const SizedBox(height: 12),
           _InfoRow(

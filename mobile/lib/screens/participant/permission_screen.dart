@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../models/models.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
+import '../../widgets/desk_widgets.dart';
 
 class PermissionScreen extends StatefulWidget {
   const PermissionScreen({super.key});
@@ -56,41 +57,31 @@ class _PermissionScreenState extends State<PermissionScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Izin / Sakit')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+    return PageShell(
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(22, 25, 22, 30),
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const Expanded(
-                child: Text(
-                  'Catatan Izin/Sakit',
-                  style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.navy,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              ElevatedButton.icon(
-                onPressed: _openForm,
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('Tambah'),
-              ),
-            ],
+          const DeskHeading(
+            title: 'Izin dan sakit',
+            detail: 'Hubungi PJ melalui WhatsApp terlebih dahulu, lalu simpan bukti di sini.',
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 18),
+          ElevatedButton.icon(
+            onPressed: _openForm,
+            icon: const Icon(Icons.add_rounded),
+            label: const Text('Tambah catatan'),
+          ),
+          const SizedBox(height: 22),
+          const SectionTitle(title: 'Catatan tersimpan'),
+          const SizedBox(height: 10),
+          if (_records.isEmpty)
+            const EmptyState(
+              icon: Icons.description_outlined,
+              title: 'Belum ada catatan',
+              message:
+                  'Catatan izin atau sakit yang disimpan akan muncul di sini.',
+            ),
           ..._records.map(_buildPermissionItem),
-          const SizedBox(height: 8),
-          const DemoNote(
-            text:
-                'Sampaikan izin kepada PJ melalui WhatsApp terlebih dahulu. '
-                'Formulir ini digunakan untuk mencatat izin dan melampirkan bukti. '
-                'Catatan tersimpan tidak otomatis berarti izin telah disetujui PJ.',
-          ),
         ],
       ),
     );
@@ -470,11 +461,14 @@ class _PermissionFormState extends State<PermissionForm> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Tambah Catatan Izin')),
-      body: ListView(
+    return PageShell(
+      title: 'Tambah catatan',
+      showBack: true,
+      child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
+          const DeskHeading(title: 'Catat izin atau sakit'),
+          const SizedBox(height: 14),
           const DemoNote(
             text:
                 'Sampaikan izin kepada PJ melalui WhatsApp terlebih dahulu. '

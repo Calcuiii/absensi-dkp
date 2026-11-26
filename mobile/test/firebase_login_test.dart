@@ -34,7 +34,7 @@ void main() {
           home: ConnectedHome(gateway: gateway),
         ),
       );
-      expect(find.byIcon(Icons.sailing), findsNWidgets(2));
+      expect(find.text('Presensi magang'), findsOneWidget);
       final button = find.text('Masuk dengan Google');
       await tester.ensureVisible(button);
       await tester.tap(button);
@@ -42,8 +42,8 @@ void main() {
       expect(gateway.attempts, 1);
       expect(
         tester
-            .widget<OutlinedButton>(
-              find.widgetWithText(OutlinedButton, 'Masuk dengan Google'),
+            .widget<ElevatedButton>(
+              find.widgetWithText(ElevatedButton, 'Masuk dengan Google'),
             )
             .onPressed,
         isNull,

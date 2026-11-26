@@ -6,6 +6,7 @@ import 'package:si_melayur/screens/common/login_screen.dart';
 import 'package:si_melayur/screens/participant/participant_shell.dart';
 import 'package:si_melayur/screens/participant/attendance_screen.dart';
 import 'package:si_melayur/screens/admin/admin_profile_screen.dart';
+import 'package:si_melayur/screens/admin/attendance_data_screen.dart';
 import 'package:si_melayur/models/models.dart';
 import 'package:si_melayur/theme/app_theme.dart';
 
@@ -74,8 +75,8 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
     expect(find.byType(LoginScreen), findsOneWidget);
-    await tester.ensureVisible(find.text('Masuk dengan Google'));
-    await tester.tap(find.text('Masuk dengan Google'));
+    await tester.ensureVisible(find.text('Buka demo peserta'));
+    await tester.tap(find.text('Buka demo peserta'));
     await tester.pump();
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
@@ -86,6 +87,10 @@ void main() {
   testWidgets('Invalid simulated location disables attendance confirmation', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(390, 1260);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       MaterialApp(theme: AppTheme.light(), home: const AttendanceScreen()),
     );
@@ -97,10 +102,51 @@ void main() {
     await tester.tap(find.text('Di luar area').last);
     await tester.pumpAndSettle();
     expect(find.text('Di luar area presensi'), findsOneWidget);
-    final button = tester.widget<ElevatedButton>(
-      find.widgetWithText(ElevatedButton, 'Presensi belum dapat dilakukan'),
+    final confirmation = find.widgetWithText(
+      ElevatedButton,
+      'Presensi belum dapat dilakukan',
     );
+    final button = tester.widget<ElevatedButton>(confirmation);
     expect(button.onPressed, isNull);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Admin demo opens the selected participant and their times', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(340, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const SiMelayurApp());
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    final openAdmin = find.text('Buka demo admin');
+    await tester.ensureVisible(openAdmin);
+    await tester.tap(openAdmin);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Data Presensi'));
+    await tester.pumpAndSettle();
+    final participant = find.text('Siti Rahma');
+    final list = find.descendant(
+      of: find.byType(AttendanceDataScreen),
+      matching: find.byType(ListView),
+    );
+    final scrollable = find
+        .descendant(of: list, matching: find.byType(Scrollable))
+        .first;
+    await tester.scrollUntilVisible(participant, 130, scrollable: scrollable);
+    await tester.pumpAndSettle();
+    await tester.tap(participant);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Siti Rahma'), findsOneWidget);
+    expect(find.text('07.45'), findsOneWidget);
+    expect(find.text('07.28'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }
