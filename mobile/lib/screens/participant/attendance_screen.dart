@@ -222,7 +222,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     return AttendanceMapView(
       officeLocation: officeLocation,
       userLocation: userPos,
-      radiusMeters: 100.0,
+      radiusMeters: 200.0,
       isUserInside: isInside,
       officeName: 'DKP Provinsi Jawa Timur',
       height: 220,

@@ -11,7 +11,7 @@ class AttendanceMapView extends StatelessWidget {
     super.key,
     this.officeLocation = const LatLng(-7.328587, 112.729360), // DKP Prov Jatim, Surabaya
     this.userLocation,
-    this.radiusMeters = 100.0,
+    this.radiusMeters = 200.0,
     this.isUserInside = true,
     this.officeName = 'DKP Provinsi Jawa Timur',
     this.height = 240.0,

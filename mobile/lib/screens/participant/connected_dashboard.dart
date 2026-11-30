@@ -347,7 +347,7 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
         const AttendanceMapView(
           height: 190,
           officeName: 'Lokasi Kantor DKP Jatim',
-          radiusMeters: 100,
+          radiusMeters: 200,
         ),
         const SizedBox(height: 14),
         InfoCard(
