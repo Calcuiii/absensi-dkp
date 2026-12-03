@@ -15,6 +15,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:si_melayur/screens/admin/admin_shell.dart';
+import 'package:si_melayur/screens/admin/admin_login_screen.dart';
 import 'package:si_melayur/screens/common/login_screen.dart';
 import 'package:si_melayur/screens/common/splash_screen.dart';
 import 'package:si_melayur/screens/participant/connected_dashboard.dart';
@@ -147,8 +148,17 @@ final _week = [
 void main() {
   testWidgets('Login', (tester) async {
     await _loadFonts(tester);
-    await _pumpApp(tester, LoginScreen(onSignIn: () {}));
+    await _pumpApp(tester, LoginScreen(onSignIn: () {}, onOpenAdmin: () {}));
     await _save(tester, 'login');
+    await _pumpApp(
+      tester,
+      AdminLoginScreen(
+        onSignIn: () {},
+        onPasswordSignIn: (_, _) async {},
+        onBack: () {},
+      ),
+    );
+    await _save(tester, 'login-admin');
   }, skip: !_enabled);
 
   testWidgets('Login loading', (tester) async {

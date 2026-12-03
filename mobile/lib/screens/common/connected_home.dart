@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/device_location.dart';
 import '../../services/laravel_gateway.dart';
+import '../admin/admin_login_screen.dart';
 import '../admin/admin_shell.dart';
 import '../participant/connected_dashboard.dart';
 import 'login_screen.dart';
@@ -27,6 +28,12 @@ class _ConnectedHomeState extends State<ConnectedHome> {
   bool _busy = false;
   String? _error;
   String? _notice;
+
+  /// Pintu masuk yang sedang dibuka: peserta (default) atau Akses Administrator.
+  bool _adminDoor = false;
+
+  /// Akun admin mencoba masuk lewat pintu peserta: tampilkan tautan ke pintu admin.
+  bool _adminHint = false;
 
   @override
   void dispose() {
@@ -89,18 +96,62 @@ class _ConnectedHomeState extends State<ConnectedHome> {
     });
   }
 
-  Future<void> _login() => _perform(() async {
-    final result = await _gateway.signIn();
+  Future<void> _login() => _signInThrough(_gateway.signIn);
+
+  Future<void> _loginWithPassword(String email, String password) =>
+      _signInThrough(() => _gateway.loginWithPassword(email, password));
+
+  Future<void> _signInThrough(
+    Future<Map<String, dynamic>> Function() signIn,
+  ) => _perform(() async {
+    final adminDoor = _adminDoor;
+    setState(() => _adminHint = false);
+    final result = await signIn();
+    // Peran ditentukan server. Pintu yang salah: sesi dibatalkan dan token
+    // dibuang sebelum tampilan apa pun dibuka.
+    final isAdmin = result['role'] == 'admin';
+    if (adminDoor != isAdmin) {
+      try {
+        await _gateway.signOut();
+      } catch (_) {
+        // Token lokal tetap dihapus oleh signOut walau server tidak terjangkau.
+      }
+      if (!mounted) return;
+      if (adminDoor) {
+        throw const ServiceFailure(
+          'Akun ini tidak terdaftar sebagai PJ/admin.',
+        );
+      }
+      setState(() => _adminHint = true);
+      throw const ServiceFailure(
+        'Akun ini akun PJ/admin. Silakan masuk lewat Akses Administrator.',
+      );
+    }
     if (!mounted) return;
     setState(() => _access = result);
     await _refresh();
   });
 
+  void _openDoor(bool admin) {
+    if (_busy) return;
+    setState(() {
+      _adminDoor = admin;
+      _adminHint = false;
+      _error = null;
+    });
+  }
+
   Future<void> _logout() => _perform(() async {
     try {
       await _gateway.signOut();
     } finally {
-      if (mounted) setState(_clearAccount);
+      if (mounted) {
+        setState(() {
+          _clearAccount();
+          _adminDoor = false;
+          _adminHint = false;
+        });
+      }
     }
   });
 
@@ -131,7 +182,22 @@ class _ConnectedHomeState extends State<ConnectedHome> {
   @override
   Widget build(BuildContext context) {
     if (_access == null) {
-      return LoginScreen(onSignIn: _login, busy: _busy, error: _error);
+      if (_adminDoor) {
+        return AdminLoginScreen(
+          onSignIn: _login,
+          onPasswordSignIn: _loginWithPassword,
+          onBack: () => _openDoor(false),
+          busy: _busy,
+          error: _error,
+        );
+      }
+      return LoginScreen(
+        onSignIn: _login,
+        busy: _busy,
+        error: _error,
+        onOpenAdmin: () => _openDoor(true),
+        adminHint: _adminHint,
+      );
     }
     if (_access!['role'] == 'admin') {
       return AdminShell(
