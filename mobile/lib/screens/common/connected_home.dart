@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:geolocator/geolocator.dart';
 
+import '../../services/device_location.dart';
 import '../../services/laravel_gateway.dart';
 import '../admin/admin_shell.dart';
 import '../participant/connected_dashboard.dart';
@@ -23,6 +23,7 @@ class _ConnectedHomeState extends State<ConnectedHome> {
   List<Map<String, dynamic>> _records = [];
   DateTime? _attendanceDate;
   bool _historyLoaded = false;
+  DeviceFix? _lastFix;
   bool _busy = false;
   String? _error;
   String? _notice;
@@ -39,6 +40,7 @@ class _ConnectedHomeState extends State<ConnectedHome> {
     _records = [];
     _attendanceDate = null;
     _historyLoaded = false;
+    _lastFix = null;
   }
 
   Future<void> _perform(Future<void> Function() action) async {
@@ -103,34 +105,15 @@ class _ConnectedHomeState extends State<ConnectedHome> {
   });
 
   Future<void> _record(String stage) => _perform(() async {
-    if (!await Geolocator.isLocationServiceEnabled()) {
-      throw const ServiceFailure(
-        'Aktifkan layanan lokasi perangkat terlebih dahulu.',
-      );
-    }
-    var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-    }
-    if (permission == LocationPermission.deniedForever ||
-        permission == LocationPermission.denied) {
-      throw const ServiceFailure(
-        'Izinkan akses lokasi melalui pengaturan aplikasi.',
-      );
-    }
-    final position = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.high,
-        timeLimit: Duration(seconds: 20),
-      ),
-    );
+    final position = await readDeviceLocation();
+    if (mounted) setState(() => _lastFix = position);
     final result = await _gateway.recordAttendance({
       'stage': stage,
       'latitude': position.latitude,
       'longitude': position.longitude,
       'accuracy': position.accuracy,
       'isMocked': position.isMocked,
-      'capturedAt': position.timestamp.millisecondsSinceEpoch,
+      'capturedAt': position.capturedAt.millisecondsSinceEpoch,
     });
     if (!mounted) return;
     setState(() {
@@ -175,6 +158,7 @@ class _ConnectedHomeState extends State<ConnectedHome> {
       onCheckIn: () => _record('checkIn'),
       onCheckOut: () => _record('checkOut'),
       onLogout: _logout,
+      lastFix: _lastFix,
     );
   }
 }

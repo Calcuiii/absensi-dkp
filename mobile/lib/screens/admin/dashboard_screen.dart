@@ -59,7 +59,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: const Text('Ringkasan Monitoring'),
         actions: [
@@ -287,7 +287,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      DefaultTextStyle(
+                      DefaultTextStyle.merge(
                         style: const TextStyle(
                           color: AppColors.muted,
                           fontSize: 10,

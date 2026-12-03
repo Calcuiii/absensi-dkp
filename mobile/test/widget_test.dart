@@ -15,7 +15,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(theme: AppTheme.light(), home: const ParticipantShell()),
       );
-      await tester.tap(find.text('Profil'));
+      await tester.tap(find.byTooltip('Profil'));
       await tester.pumpAndSettle();
       final logout = find.text('Keluar / Ganti Akun');
       await tester.scrollUntilVisible(

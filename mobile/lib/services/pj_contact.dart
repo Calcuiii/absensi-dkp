@@ -41,3 +41,39 @@ Future<void> openPjChat(
     );
   }
 }
+
+/// Kontak PJ umum DKP Jatim untuk bantuan sebelum masuk (nomor dari pemilik
+/// proyek). Ganti di sini saja bila nomornya berubah.
+const kGeneralPjPhone = '6285253000485';
+const kGeneralPjPhoneLabel = '+62 852-5300-0485';
+
+/// Tautan WhatsApp ke PJ umum untuk peserta yang belum bisa masuk.
+Uri loginHelpUri() => pjChatUri(
+  phone: kGeneralPjPhone,
+  message:
+      'Halo, saya peserta magang DKP Jatim dan belum bisa masuk ke '
+      'SI-MELAYUR.',
+);
+
+/// Membuka WhatsApp ke PJ umum; jika gagal, tampilkan nomornya.
+Future<void> openLoginHelp(BuildContext context) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  var opened = false;
+  try {
+    opened = await launchUrl(
+      loginHelpUri(),
+      mode: LaunchMode.externalApplication,
+    );
+  } catch (_) {
+    opened = false;
+  }
+  if (!opened) {
+    messenger?.showSnackBar(
+      const SnackBar(
+        content: Text(
+          'WhatsApp tidak dapat dibuka. Hubungi PJ di $kGeneralPjPhoneLabel.',
+        ),
+      ),
+    );
+  }
+}

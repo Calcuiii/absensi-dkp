@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'glass_widgets.dart';
 
 // ============================================================
 // PAGE SHELL
@@ -163,13 +164,7 @@ class InfoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: SizedBox(
-        width: double.infinity,
-        child: Padding(padding: padding, child: child),
-      ),
-    );
+    return GlassCard(padding: padding, child: child);
   }
 }
 
@@ -308,23 +303,15 @@ class EmptyState extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 28, 20, 28),
       child: Column(
         children: [
-          Container(
-            width: 58,
-            height: 58,
-            decoration: BoxDecoration(
-              color: AppColors.paleBlue,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Icon(icon, color: AppColors.ocean, size: 28),
-          ),
+          IconBadge(icon: icon, size: 58),
           const SizedBox(height: 14),
           Text(
             title,
             textAlign: TextAlign.center,
             style: const TextStyle(
-              color: AppColors.navy,
-              fontSize: 15,
-              fontWeight: FontWeight.w900,
+              color: AppColors.ink,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
             ),
           ),
           const SizedBox(height: 6),
@@ -399,6 +386,7 @@ class LoadingState extends StatelessWidget {
 // BOTTOM NAVIGATION
 // ============================================================
 
+/// Navigasi bawah bersama; tampil sebagai kapsul melayang Samudra Glass.
 class BottomNav extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
@@ -412,93 +400,18 @@ class BottomNav extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: AppColors.white,
-        border: Border(top: BorderSide(color: AppColors.border)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
-          child: Row(
-            children: [
-              for (final (index, item) in destinations.indexed)
-                Expanded(
-                  child: _NavItem(
-                    destination: item,
-                    selected: index == currentIndex,
-                    onTap: () => onTap(index),
-                  ),
-                ),
-            ],
-          ),
+  Widget build(BuildContext context) => FloatingNavBar(
+    currentIndex: currentIndex,
+    onTap: onTap,
+    items: [
+      for (final item in destinations)
+        FloatingNavItem(
+          icon: item.icon,
+          selectedIcon: item.selectedIcon,
+          label: item.label,
         ),
-      ),
-    );
-  }
-}
-
-class _NavItem extends StatelessWidget {
-  const _NavItem({
-    required this.destination,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final NavigationDestination destination;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = selected ? AppColors.navy : AppColors.muted;
-    return Semantics(
-      selected: selected,
-      button: true,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                width: 56,
-                height: 30,
-                decoration: BoxDecoration(
-                  color: selected ? AppColors.navIndicator : Colors.transparent,
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: IconTheme(
-                  data: IconThemeData(color: color, size: 22),
-                  child: ExcludeSemantics(
-                    child: selected
-                        ? destination.selectedIcon ?? destination.icon
-                        : destination.icon,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                destination.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: color,
-                  fontSize: 12,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+    ],
+  );
 }
 
 // ============================================================

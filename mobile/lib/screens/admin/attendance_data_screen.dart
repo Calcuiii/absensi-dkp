@@ -48,6 +48,7 @@ class _AttendanceDataScreenState extends State<AttendanceDataScreen> {
     final participants = _filteredParticipants;
 
     return Scaffold(
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: const Text('Data Presensi'),
         actions: [

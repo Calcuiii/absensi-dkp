@@ -32,9 +32,10 @@ void main() {
         home: ConnectedHome(gateway: gateway),
       ),
     );
-    expect(find.text('Selamat datang'), findsOneWidget);
+    expect(find.text('Khusus peserta magang/PKL'), findsOneWidget);
     final button = find.text('Masuk dengan Google');
     await tester.ensureVisible(button);
+    await tester.pump();
     await tester.tap(button);
     await tester.pump();
     expect(gateway.attempts, 1);
@@ -68,6 +69,7 @@ void main() {
       );
       final button = find.text('Masuk dengan Google');
       await tester.ensureVisible(button);
+      await tester.pump();
       await tester.tap(button);
       await tester.pump();
       gateway.result.complete({
@@ -76,7 +78,7 @@ void main() {
         'email': 'uji@example.com',
       });
       await tester.pumpAndSettle();
-      expect(find.text('Peserta Terverifikasi'), findsOneWidget);
+      expect(find.text('Halo, Peserta!\nSiap presensi?'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('Presensi Masuk'),
         250,
@@ -114,6 +116,7 @@ void main() {
     );
     final button = find.text('Masuk dengan Google');
     await tester.ensureVisible(button);
+    await tester.pump();
     await tester.tap(button);
     gateway.result.complete({
       'name': 'Admin Terverifikasi',
@@ -123,7 +126,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Ringkasan Monitoring'), findsOneWidget);
     expect(find.text('Peserta dari API'), findsOneWidget);
-    await tester.tap(find.text('Data Presensi'));
+    await tester.tap(find.byTooltip('Data Presensi'));
     await tester.pumpAndSettle();
     expect(find.text('Masuk 07.32'), findsOneWidget);
     expect(find.text('Pulang 15.31'), findsOneWidget);
@@ -133,7 +136,7 @@ void main() {
     expect(find.text('07.32'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Profil'));
+    await tester.tap(find.byTooltip('Profil'));
     await tester.pumpAndSettle();
     expect(find.text('Admin Terverifikasi'), findsOneWidget);
     expect(find.text('admin@example.com'), findsOneWidget);
