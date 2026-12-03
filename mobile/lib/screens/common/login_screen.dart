@@ -6,23 +6,88 @@ import '../../services/pj_contact.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/glass_widgets.dart';
 
-/// Halaman masuk Samudra Glass (Login C · kartu cahaya).
+/// Halaman masuk peserta Samudra Glass (Login C · kartu cahaya).
 /// Hanya tampilan; alur login ada di pemanggil.
 class LoginScreen extends StatelessWidget {
-  const LoginScreen({super.key, this.onSignIn, this.busy = false, this.error});
+  const LoginScreen({
+    super.key,
+    this.onSignIn,
+    this.busy = false,
+    this.error,
+    this.onOpenAdmin,
+    this.adminHint = false,
+  });
 
   final VoidCallback? onSignIn;
   final bool busy;
   final String? error;
 
+  /// Membuka halaman Akses Administrator. Tautan footer disembunyikan bila null.
+  final VoidCallback? onOpenAdmin;
+
+  /// Tampilkan tombol ke Akses Administrator di bawah pesan galat.
+  final bool adminHint;
+
+  @override
+  Widget build(BuildContext context) => LoginLayout(
+    hero: const LoginHero(),
+    panel: GoogleSignInPanel(
+      onSignIn: onSignIn,
+      busy: busy,
+      error: error,
+      errorAction: adminHint && onOpenAdmin != null
+          ? TextButton.icon(
+              onPressed: busy ? null : onOpenAdmin,
+              icon: const Icon(Icons.admin_panel_settings_outlined, size: 18),
+              label: const Text('Buka Akses Administrator'),
+            )
+          : null,
+      below: Center(
+        child: TextButton(
+          onPressed: () => openLoginHelp(context),
+          style: TextButton.styleFrom(foregroundColor: AppColors.accentEnd),
+          child: const Text(
+            'Belum bisa masuk? Hubungi PJ',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              decoration: TextDecoration.underline,
+              decorationColor: AppColors.accentEnd,
+            ),
+          ),
+        ),
+      ),
+    ),
+    footer: _LoginFooter(onOpenAdmin: busy ? null : onOpenAdmin),
+  );
+}
+
+/// Kerangka halaman masuk: latar terang, kartu cahaya, panel tombol, footer.
+class LoginLayout extends StatelessWidget {
+  const LoginLayout({
+    super.key,
+    required this.hero,
+    required this.panel,
+    this.top,
+    this.footer,
+    this.compactHero = false,
+  });
+
+  final Widget hero;
+  final Widget panel;
+  final Widget? top;
+  final Widget? footer;
+
+  /// Kartu cahaya lebih pendek agar konten panel yang panjang tetap terlihat.
+  final bool compactHero;
+
   @override
   Widget build(BuildContext context) {
     final insets = MediaQuery.paddingOf(context);
     final screen = MediaQuery.sizeOf(context).height;
-    final heroHeight = (screen - insets.top - insets.bottom - 230).clamp(
-      440.0,
-      600.0,
-    );
+    final heroHeight = compactHero
+        ? (screen * .42).clamp(330.0, 420.0)
+        : (screen - insets.top - insets.bottom - 280).clamp(440.0, 600.0);
     return DecoratedBox(
       decoration: const BoxDecoration(gradient: AppGradients.page),
       child: Scaffold(
@@ -34,18 +99,30 @@ class LoginScreen extends StatelessWidget {
             child: ListView(
               padding: EdgeInsets.zero,
               children: [
-                Padding(
-                  padding: EdgeInsets.fromLTRB(14, insets.top + 12, 14, 0),
-                  child: SizedBox(height: heroHeight, child: const LoginHero()),
-                ),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(22, 30, 22, insets.bottom + 24),
-                  child: _SignInPanel(
-                    onSignIn: onSignIn,
-                    busy: busy,
-                    error: error,
+                if (top != null)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(12, insets.top + 4, 12, 0),
+                    child: Align(alignment: Alignment.centerLeft, child: top),
                   ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    14,
+                    top == null ? insets.top + 12 : 4,
+                    14,
+                    0,
+                  ),
+                  child: SizedBox(height: heroHeight, child: hero),
                 ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 30, 22, 0),
+                  child: panel,
+                ),
+                if (footer != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(22, 12, 22, 0),
+                    child: footer,
+                  ),
+                SizedBox(height: insets.bottom + 20),
               ],
             ),
           ),
@@ -55,12 +132,67 @@ class LoginScreen extends StatelessWidget {
   }
 }
 
+/// Footer tipis ala situs SI-MELAYUR: hak cipta dan tautan Akses Administrator.
+class _LoginFooter extends StatelessWidget {
+  const _LoginFooter({required this.onOpenAdmin});
+
+  final VoidCallback? onOpenAdmin;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.only(top: 4),
+    decoration: const BoxDecoration(
+      border: Border(top: BorderSide(color: Color(0x2E4E5F7A))),
+    ),
+    child: Row(
+      children: [
+        const Expanded(
+          child: Text(
+            '© 2026 DKP Provinsi Jawa Timur',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF7A8AA3),
+            ),
+          ),
+        ),
+        if (onOpenAdmin != null)
+          TextButton(
+            onPressed: onOpenAdmin,
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.muted,
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              minimumSize: const Size(48, 40),
+            ),
+            child: const Text(
+              'Akses Administrator',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
 /// Kartu cahaya: gradien terang ke biru, tiga halo, dan logo putih bercahaya.
 /// Dipakai juga oleh splash ([showCopy] = false).
 class LoginHero extends StatelessWidget {
-  const LoginHero({super.key, this.showCopy = true, this.radius = 32});
+  const LoginHero({
+    super.key,
+    this.showCopy = true,
+    this.admin = false,
+    this.compact = false,
+    this.radius = 32,
+  });
 
   final bool showCopy;
+
+  /// Varian Akses Administrator: label, judul, dan teks untuk PJ/admin.
+  final bool admin;
+
+  /// Kartu pendek: halo dan logo mengecil dan diletakkan di antara judul dan
+  /// teks agar tidak menimpa judul.
+  final bool compact;
   final double radius;
 
   @override
@@ -85,25 +217,38 @@ class LoginHero extends StatelessWidget {
               decoration: BoxDecoration(gradient: AppGradients.loginHero),
             ),
             // Titik tengah halo di ~59% tinggi kartu, seperti mockup.
-            const Align(
-              alignment: Alignment(0, .18),
-              child: OverflowBox(maxWidth: 460, maxHeight: 460, child: _Halo()),
-            ),
+            if (!compact || !showCopy)
+              const Align(
+                alignment: Alignment(0, .18),
+                child: OverflowBox(
+                  maxWidth: 460,
+                  maxHeight: 460,
+                  child: _Halo(),
+                ),
+              ),
             if (showCopy)
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 40, 24, 30),
                 child: Column(
                   children: [
+                    if (admin) ...[
+                      const _AdminBadge(),
+                      const SizedBox(height: 12),
+                    ],
                     Semantics(
                       header: true,
-                      child: const FittedBox(
+                      child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text.rich(
                           TextSpan(
-                            text: 'Presensi magang\n',
+                            text: admin
+                                ? 'Panel PJ & Admin\n'
+                                : 'Presensi magang\n',
                             children: [
                               TextSpan(
-                                text: 'jadi lebih ringan',
+                                text: admin
+                                    ? 'SI\u2011MELAYUR'
+                                    : 'jadi lebih ringan',
                                 style: TextStyle(
                                   fontWeight: FontWeight.w800,
                                   color: AppColors.accentEnd,
@@ -112,7 +257,7 @@ class LoginHero extends StatelessWidget {
                             ],
                           ),
                           textAlign: TextAlign.center,
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 32,
                             height: 1.15,
                             fontWeight: FontWeight.w700,
@@ -122,25 +267,42 @@ class LoginHero extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 14),
-                    const Text(
-                      'SI‑MELAYUR · DKP JAWA TIMUR',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.6,
-                        color: AppColors.muted,
+                    if (!admin) ...[
+                      const SizedBox(height: 14),
+                      const Text(
+                        'SI‑MELAYUR · DKP JAWA TIMUR',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.6,
+                          color: AppColors.muted,
+                        ),
                       ),
-                    ),
-                    const Spacer(),
-                    const _AudiencePill(),
-                    const SizedBox(height: 14),
-                    const Text(
-                      'Catat masuk dan pulang dari area kantor, pantau '
-                      'riwayatmu, dan kabari PJ saat izin atau sakit.',
+                    ],
+                    if (compact)
+                      const Expanded(
+                        child: Center(
+                          child: OverflowBox(
+                            maxWidth: 280,
+                            maxHeight: 280,
+                            child: _Halo(scale: .6),
+                          ),
+                        ),
+                      )
+                    else
+                      const Spacer(),
+                    if (!admin) ...[
+                      const _AudiencePill(),
+                      const SizedBox(height: 14),
+                    ],
+                    Text(
+                      admin
+                          ? 'Pantau kehadiran peserta, data presensi, dan rekap.'
+                          : 'Catat masuk dan pulang dari area kantor, pantau '
+                                'riwayatmu, dan kabari PJ saat izin atau sakit.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 14,
                         height: 1.55,
                         fontWeight: FontWeight.w600,
@@ -158,19 +320,21 @@ class LoginHero extends StatelessWidget {
 }
 
 class _Halo extends StatelessWidget {
-  const _Halo();
+  const _Halo({this.scale = 1});
+
+  final double scale;
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    width: 460,
-    height: 460,
+    width: 460 * scale,
+    height: 460 * scale,
     child: Stack(
       alignment: Alignment.center,
       children: [
-        _ring(460, fill: 0, border: .35),
-        _ring(320, fill: .06, border: .45),
-        _ring(190, fill: .14, border: .55),
-        const GlowMark(),
+        _ring(460 * scale, fill: 0, border: .35),
+        _ring(320 * scale, fill: .06, border: .45),
+        _ring(190 * scale, fill: .14, border: .55),
+        GlowMark(size: scale < 1 ? 72 : 96),
       ],
     ),
   );
@@ -185,6 +349,29 @@ class _Halo extends StatelessWidget {
           border: Border.all(color: Colors.white.withValues(alpha: border)),
         ),
       );
+}
+
+class _AdminBadge extends StatelessWidget {
+  const _AdminBadge();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    decoration: BoxDecoration(
+      color: const Color(0x1A2456C7),
+      borderRadius: BorderRadius.circular(999),
+      border: Border.all(color: const Color(0x402456C7)),
+    ),
+    child: const Text(
+      'AKSES ADMINISTRATOR',
+      style: TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w800,
+        letterSpacing: 1.6,
+        color: AppColors.accentEnd,
+      ),
+    ),
+  );
 }
 
 class _AudiencePill extends StatelessWidget {
@@ -225,16 +412,26 @@ class _AudiencePill extends StatelessWidget {
   );
 }
 
-class _SignInPanel extends StatelessWidget {
-  const _SignInPanel({
+/// Tombol "Masuk dengan Google" beserta status loading dan galat.
+class GoogleSignInPanel extends StatelessWidget {
+  const GoogleSignInPanel({
+    super.key,
     required this.onSignIn,
     required this.busy,
     required this.error,
+    this.errorAction,
+    this.below,
   });
 
   final VoidCallback? onSignIn;
   final bool busy;
   final String? error;
+
+  /// Aksi tambahan di bawah pesan galat (mis. ke Akses Administrator).
+  final Widget? errorAction;
+
+  /// Konten di bawah tombol (tautan bantuan atau catatan).
+  final Widget? below;
 
   @override
   Widget build(BuildContext context) {
@@ -316,23 +513,9 @@ class _SignInPanel extends StatelessWidget {
         if (error != null) ...[
           const SizedBox(height: 14),
           GlassMessage(text: error!, error: true),
+          if (errorAction != null) Center(child: errorAction),
         ],
-        const SizedBox(height: 10),
-        Center(
-          child: TextButton(
-            onPressed: () => openLoginHelp(context),
-            style: TextButton.styleFrom(foregroundColor: AppColors.accentEnd),
-            child: const Text(
-              'Belum bisa masuk? Hubungi PJ',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                decoration: TextDecoration.underline,
-                decorationColor: AppColors.accentEnd,
-              ),
-            ),
-          ),
-        ),
+        if (below != null) ...[const SizedBox(height: 10), below!],
       ],
     );
   }

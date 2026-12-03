@@ -2,7 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:si_melayur/screens/admin/admin_login_screen.dart';
+import 'package:si_melayur/screens/admin/admin_shell.dart';
 import 'package:si_melayur/screens/common/connected_home.dart';
+import 'package:si_melayur/screens/common/login_screen.dart';
 import 'package:si_melayur/screens/participant/connected_dashboard.dart';
 import 'package:si_melayur/services/laravel_gateway.dart';
 import 'package:si_melayur/theme/app_theme.dart';
@@ -11,6 +14,13 @@ class LoginGateway extends LaravelGateway {
   final result = Completer<Map<String, dynamic>>();
   Map<String, dynamic> attendance = {'records': []};
   int attempts = 0;
+  int signOuts = 0;
+  @override
+  Future<void> signOut() async {
+    signOuts++;
+    await super.signOut();
+  }
+
   @override
   Future<Map<String, dynamic>> signIn() {
     attempts++;
@@ -21,7 +31,92 @@ class LoginGateway extends LaravelGateway {
   Future<Map<String, dynamic>> loadAttendance() async => attendance;
 }
 
+Future<void> _tapText(WidgetTester tester, String text) async {
+  final target = find.text(text);
+  await tester.ensureVisible(target);
+  await tester.pump();
+  await tester.tap(target);
+  await tester.pump();
+}
+
+Future<void> _pumpHome(WidgetTester tester, LoginGateway gateway) async {
+  tester.view.physicalSize = const Size(360, 800);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: AppTheme.light(),
+      home: ConnectedHome(gateway: gateway),
+    ),
+  );
+}
+
 void main() {
+  testWidgets('Footer opens the admin door and the back link returns', (
+    tester,
+  ) async {
+    await _pumpHome(tester, LoginGateway());
+    expect(find.text('© 2026 DKP Provinsi Jawa Timur'), findsOneWidget);
+    await _tapText(tester, 'Akses Administrator');
+    await tester.pumpAndSettle();
+    expect(find.byType(AdminLoginScreen), findsOneWidget);
+    expect(find.text('AKSES ADMINISTRATOR'), findsOneWidget);
+    expect(find.text('Hanya akun PJ/admin yang terdaftar.'), findsOneWidget);
+    expect(find.text('Khusus peserta magang/PKL'), findsNothing);
+    await _tapText(tester, 'Kembali ke login peserta');
+    await tester.pumpAndSettle();
+    expect(find.byType(AdminLoginScreen), findsNothing);
+    expect(find.text('Khusus peserta magang/PKL'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'Admin door rejects a participant account and drops the session',
+    (tester) async {
+      final gateway = LoginGateway();
+      await _pumpHome(tester, gateway);
+      await _tapText(tester, 'Akses Administrator');
+      await tester.pumpAndSettle();
+      await _tapText(tester, 'Masuk dengan Google');
+      gateway.result.complete({'name': 'Peserta', 'role': 'participant'});
+      await tester.pumpAndSettle();
+      expect(gateway.signOuts, 1);
+      expect(gateway.hasSession, isFalse);
+      expect(
+        find.text('Akun ini tidak terdaftar sebagai PJ/admin.'),
+        findsOneWidget,
+      );
+      expect(find.byType(AdminLoginScreen), findsOneWidget);
+      expect(find.byType(ConnectedDashboard), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('Participant door rejects an admin account and points to admin', (
+    tester,
+  ) async {
+    final gateway = LoginGateway();
+    await _pumpHome(tester, gateway);
+    await _tapText(tester, 'Masuk dengan Google');
+    gateway.result.complete({'name': 'Admin', 'role': 'admin'});
+    await tester.pumpAndSettle();
+    expect(gateway.signOuts, 1);
+    expect(gateway.hasSession, isFalse);
+    expect(find.byType(AdminShell), findsNothing);
+    expect(
+      find.text(
+        'Akun ini akun PJ/admin. Silakan masuk lewat Akses Administrator.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(LoginScreen), findsOneWidget);
+    await _tapText(tester, 'Buka Akses Administrator');
+    await tester.pumpAndSettle();
+    expect(find.byType(AdminLoginScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Denied access leaves the user on the Google login screen', (
     tester,
   ) async {
@@ -90,9 +185,7 @@ void main() {
     },
   );
 
-  testWidgets('Verified admins see the new tabs with server records', (
-    tester,
-  ) async {
+  testWidgets('Verified admins enter through the admin door', (tester) async {
     tester.view.physicalSize = const Size(360, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -114,10 +207,9 @@ void main() {
         home: ConnectedHome(gateway: gateway),
       ),
     );
-    final button = find.text('Masuk dengan Google');
-    await tester.ensureVisible(button);
-    await tester.pump();
-    await tester.tap(button);
+    await _tapText(tester, 'Akses Administrator');
+    await tester.pumpAndSettle();
+    await _tapText(tester, 'Masuk dengan Google');
     gateway.result.complete({
       'name': 'Admin Terverifikasi',
       'role': 'admin',

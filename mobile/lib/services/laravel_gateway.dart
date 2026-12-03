@@ -58,16 +58,7 @@ class LaravelGateway {
         data: {'idToken': googleToken},
         public: true,
       );
-      final token = result['token'];
-      final access = result['access'];
-      if (token is! String ||
-          token.isEmpty ||
-          access is! Map<String, dynamic> ||
-          !{'participant', 'admin'}.contains(access['role'])) {
-        throw const ServiceFailure('Respons login dari server tidak valid.');
-      }
-      _sessionToken = token;
-      return access;
+      return _acceptLogin(result);
     } on GoogleSignInException catch (error) {
       if (error.code == GoogleSignInExceptionCode.canceled) {
         throw const ServiceFailure('Masuk dengan Google dibatalkan.');
@@ -76,6 +67,43 @@ class LaravelGateway {
         'Login Google belum berhasil. Periksa akun dan konfigurasi aplikasi.',
       );
     }
+  }
+
+  /// Masuk PJ/admin dengan email dan kata sandi. Kata sandi hanya dikirim
+  /// ke server dan tidak disimpan di aplikasi.
+  Future<Map<String, dynamic>> loginWithPassword(
+    String email,
+    String password,
+  ) async {
+    final result = await _request(
+      'POST',
+      '/login/admin',
+      data: {
+        'email': email,
+        'password': password,
+        'device_name': 'SI-MELAYUR Android',
+      },
+      public: true,
+      statusMessages: const {
+        401: 'Email atau kata sandi salah.',
+        422: 'Email atau kata sandi salah.',
+        429: 'Terlalu banyak percobaan, coba lagi nanti.',
+      },
+    );
+    return _acceptLogin(result);
+  }
+
+  Map<String, dynamic> _acceptLogin(Map<String, dynamic> result) {
+    final token = result['token'];
+    final access = result['access'];
+    if (token is! String ||
+        token.isEmpty ||
+        access is! Map<String, dynamic> ||
+        !{'participant', 'admin'}.contains(access['role'])) {
+      throw const ServiceFailure('Respons login dari server tidak valid.');
+    }
+    _sessionToken = token;
+    return access;
   }
 
   Future<String> _getGoogleIdToken() async {
@@ -107,6 +135,9 @@ class LaravelGateway {
   Future<Map<String, dynamic>> recordAttendance(Map<String, dynamic> data) =>
       _request('POST', '/attendance', data: data);
 
+  /// Ada token sesi Laravel di memori.
+  bool get hasSession => _sessionToken != null;
+
   Future<void> signOut() async {
     try {
       if (_sessionToken != null) await _request('POST', '/logout');
@@ -123,6 +154,7 @@ class LaravelGateway {
     String path, {
     Map<String, dynamic>? data,
     bool public = false,
+    Map<int, String> statusMessages = const {},
   }) async {
     final endpoint = _endpoint;
     if (endpoint == null) {
@@ -160,6 +192,10 @@ class LaravelGateway {
             (response.statusCode == 401 ||
                 (decoded is Map && decoded['code'] == 'ACCESS_ENDED'));
         if (sessionEnded) _sessionToken = null;
+        final known = statusMessages[response.statusCode];
+        if (known != null) {
+          throw ServiceFailure(known, sessionEnded: sessionEnded);
+        }
         final message = decoded is Map ? decoded['message'] : null;
         throw ServiceFailure(
           response.statusCode >= 500 || message is! String
