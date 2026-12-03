@@ -37,8 +37,8 @@ class SamudraHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
-    return ColoredBox(
-      color: AppColors.navy,
+    return DecoratedBox(
+      decoration: const BoxDecoration(gradient: AppGradients.card),
       child: CustomPaint(
         painter: SamudraWavePainter(
           waves: waves,

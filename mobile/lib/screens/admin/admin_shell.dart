@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/models.dart';
 import '../../widgets/common_widgets.dart';
+import '../../widgets/glass_widgets.dart';
 import 'admin_profile_screen.dart';
 import 'attendance_data_screen.dart';
 import 'dashboard_screen.dart';
@@ -43,74 +44,77 @@ class _AdminShellState extends State<AdminShell> {
         .map(AdminAttendanceEntry.fromRecord)
         .toList();
     final message = widget.error ?? widget.notice;
-    return Scaffold(
-      body: Column(
-        children: [
-          Expanded(
-            child: IndexedStack(
-              index: _currentIndex,
-              children: [
-                AdminDashboardScreen(
-                  participants: entries,
-                  date: widget.date,
-                  loaded: widget.historyLoaded,
-                  busy: widget.busy,
-                  onRefresh: widget.onRefresh,
-                ),
-                AttendanceDataScreen(
-                  participants: entries,
-                  date: widget.date,
-                  loaded: widget.historyLoaded,
-                  busy: widget.busy,
-                  onRefresh: widget.onRefresh,
-                ),
-                AdminProfileScreen(
-                  name:
-                      '${widget.access['name'] ?? widget.access['email'] ?? 'Admin / PJ'}',
-                  email: widget.access['email'] as String?,
-                  busy: widget.busy,
-                  onLogout: widget.onLogout,
-                ),
-              ],
+    return GlassBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Column(
+          children: [
+            Expanded(
+              child: IndexedStack(
+                index: _currentIndex,
+                children: [
+                  AdminDashboardScreen(
+                    participants: entries,
+                    date: widget.date,
+                    loaded: widget.historyLoaded,
+                    busy: widget.busy,
+                    onRefresh: widget.onRefresh,
+                  ),
+                  AttendanceDataScreen(
+                    participants: entries,
+                    date: widget.date,
+                    loaded: widget.historyLoaded,
+                    busy: widget.busy,
+                    onRefresh: widget.onRefresh,
+                  ),
+                  AdminProfileScreen(
+                    name:
+                        '${widget.access['name'] ?? widget.access['email'] ?? 'Admin / PJ'}',
+                    email: widget.access['email'] as String?,
+                    busy: widget.busy,
+                    onLogout: widget.onLogout,
+                  ),
+                ],
+              ),
             ),
-          ),
-          if (message != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-              child: Text(message),
-            ),
-        ],
-      ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: BottomNav(
-          currentIndex: _currentIndex,
-          onTap: (index) {
-            if (_currentIndex == index) {
-              return;
-            }
-
-            setState(() {
-              _currentIndex = index;
-            });
-          },
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.dashboard_outlined),
-              selectedIcon: Icon(Icons.dashboard),
-              label: 'Ringkasan',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.fact_check_outlined),
-              selectedIcon: Icon(Icons.fact_check),
-              label: 'Data Presensi',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.person_outline),
-              selectedIcon: Icon(Icons.person),
-              label: 'Profil',
-            ),
+            if (message != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                child: GlassMessage(text: message, error: widget.error != null),
+              ),
           ],
+        ),
+        bottomNavigationBar: SafeArea(
+          top: false,
+          child: BottomNav(
+            currentIndex: _currentIndex,
+            onTap: (index) {
+              if (_currentIndex == index) {
+                return;
+              }
+
+              setState(() {
+                _currentIndex = index;
+              });
+            },
+            destinations: const [
+              NavigationDestination(
+                icon: Icon(Icons.dashboard_outlined),
+                selectedIcon: Icon(Icons.dashboard),
+                label: 'Ringkasan',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.fact_check_outlined),
+                selectedIcon: Icon(Icons.fact_check),
+                label: 'Data Presensi',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.person_outline),
+                selectedIcon: Icon(Icons.person),
+                label: 'Profil',
+              ),
+            ],
+          ),
         ),
       ),
     );
