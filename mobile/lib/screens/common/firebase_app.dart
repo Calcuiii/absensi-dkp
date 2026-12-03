@@ -5,6 +5,7 @@ import 'package:geolocator/geolocator.dart';
 import '../../app.dart';
 import '../../services/firebase_gateway.dart';
 import '../../theme/app_theme.dart';
+import '../admin/admin_shell.dart';
 import 'login_screen.dart';
 import '../participant/connected_dashboard.dart';
 
@@ -195,6 +196,10 @@ class _ConnectedHomeState extends State<ConnectedHome> {
   Widget build(BuildContext context) {
     if (_access == null) {
       return LoginScreen(onSignIn: _login, busy: _busy, error: _error);
+    }
+    // US-11: akun yang perannya 'admin' (diperiksa server) masuk ke antarmuka admin.
+    if (_access!['role'] == 'admin') {
+      return AdminShell(connected: true, onLogout: _logout);
     }
     return ConnectedDashboard(
       access: _access!,

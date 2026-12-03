@@ -483,9 +483,6 @@ class _AttendanceDataScreenState extends State<AttendanceDataScreen> {
                 ),
               ),
             const SizedBox(height: 8),
-            const DemoNote(
-              text: 'Prototype: fitur Unduh Rekap masih berupa rancangan. Format CSV/Excel dan mekanisme unduh perlu dikonfirmasi pada implementasi final.',
-            ),
           ],
         ),
       ),

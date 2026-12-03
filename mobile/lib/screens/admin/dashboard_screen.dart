@@ -81,12 +81,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               const SizedBox(height: 10),
               _buildParticipantList(),
               const SizedBox(height: 16),
-              const DemoNote(
-                text:
-                    'Data yang terlihat mengikuti hak akses akun PJ/Admin. '
-                    'Label “Izin/Sakit Tercatat” hanya menunjukkan catatan '
-                    'yang tersimpan dan tidak berarti izin telah disetujui.',
-              ),
             ],
           ),
         ),
@@ -279,7 +273,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final statusInfo = _getStatusInfo(participant.status);
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.only(bottom: 8),
       child: InfoCard(
         padding: EdgeInsets.zero,
         child: InkWell(
@@ -292,7 +286,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             );
           },
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(12),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [

@@ -32,12 +32,6 @@ class ParticipantDetailScreen extends StatelessWidget {
             const SizedBox(height: 20),
             _buildCorrectionButton(context),
             const SizedBox(height: 14),
-            const DemoNote(
-              text:
-                  'Bukti lampiran hanya ditampilkan bagi akun yang berwenang. '
-                  'Catatan Izin/Sakit menunjukkan data yang tersimpan dan '
-                  'tidak berarti izin telah disetujui.',
-            ),
           ],
         ),
       ),

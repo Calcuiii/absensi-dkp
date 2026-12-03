@@ -48,3 +48,9 @@ app.*.map.json
 .widget_preview/
 firebase-config.local.json
 android/app/google-services.json
+
+# FVM Version Cache
+.fvm/
+firebase-config.json
+android/build/
+.vscode/

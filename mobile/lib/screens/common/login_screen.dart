@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
+import '../admin/admin_shell.dart';
 import 'access_check_screen.dart';
 
 class LoginScreen extends StatelessWidget {
@@ -14,6 +15,14 @@ class LoginScreen extends StatelessWidget {
   void _loginWithGoogle(BuildContext context) {
     Navigator.of(context)
         .push(MaterialPageRoute(builder: (_) => const AccessCheckScreen()));
+  }
+
+  /// Hanya mode demo: langsung membuka dashboard admin dengan data contoh.
+  void _openAdminDemo(BuildContext context) {
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute<void>(builder: (_) => const AdminShell()),
+      (route) => false,
+    );
   }
 
   @override
@@ -308,7 +317,31 @@ class LoginScreen extends StatelessWidget {
                 ),
               ),
 
-              const SizedBox(height: 4),
+              // Tautan kecil di pojok kanan bawah. Hanya tampil pada mode demo
+              // (onSignIn == null); pada mode tersambung admin masuk lewat Google
+              // dan perannya diperiksa server.
+              if (onSignIn == null)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 12, bottom: 8),
+                    child: TextButton(
+                      onPressed: () => _openAdminDemo(context),
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.muted,
+                        textStyle: const TextStyle(fontSize: 11),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        minimumSize: const Size(0, 32),
+                      ),
+                      child: const Text('Akses administrator'),
+                    ),
+                  ),
+                )
+              else
+                const SizedBox(height: 4),
             ],
           ),
         ),

@@ -5,7 +5,11 @@ import '../../widgets/common_widgets.dart';
 import '../common/login_screen.dart';
 
 class AdminProfileScreen extends StatelessWidget {
-  const AdminProfileScreen({super.key});
+  const AdminProfileScreen({super.key, this.onLogout});
+
+  /// Mode tersambung: keluar dari Firebase lalu kembali ke login.
+  /// Bila null (mode demo), perilaku lama dipertahankan.
+  final VoidCallback? onLogout;
 
   @override
   Widget build(BuildContext context) {
@@ -21,12 +25,6 @@ class AdminProfileScreen extends StatelessWidget {
 
             _buildInformationCard(),
             const SizedBox(height: 16),
-
-            const DemoNote(
-              text:
-                  'Akun Admin/PJ tidak dibatasi oleh periode magang peserta. '
-                  'Kewenangan akun mengikuti data yang diberikan oleh sistem.',
-            ),
 
             const SizedBox(height: 24),
 
@@ -159,7 +157,7 @@ class AdminProfileScreen extends StatelessWidget {
       width: double.infinity,
       height: 52,
       child: OutlinedButton.icon(
-        onPressed: () {
+        onPressed: onLogout ?? () {
           Navigator.of(context).pushAndRemoveUntil(
             MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
             (route) => false,
@@ -168,7 +166,8 @@ class AdminProfileScreen extends StatelessWidget {
         icon: const Icon(Icons.logout_outlined),
         label: const Text('Keluar / Ganti Akun'),
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.navy,
+          backgroundColor: AppColors.ocean,
+          foregroundColor: AppColors.white,
           side: const BorderSide(color: AppColors.border),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),

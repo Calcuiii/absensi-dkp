@@ -6,7 +6,14 @@ import 'attendance_data_screen.dart';
 import 'dashboard_screen.dart';
 
 class AdminShell extends StatefulWidget {
-  const AdminShell({super.key});
+  const AdminShell({super.key, this.onLogout, this.connected = false});
+
+  /// Dipanggil saat admin menekan Keluar (mode tersambung).
+  final VoidCallback? onLogout;
+
+  /// true bila dibuka setelah login Firebase. Layar Ringkasan/Data Presensi
+  /// belum tersambung ke server, jadi diberi penanda data contoh.
+  final bool connected;
 
   @override
   State<AdminShell> createState() => _AdminShellState();
@@ -21,17 +28,22 @@ class _AdminShellState extends State<AdminShell> {
   void initState() {
     super.initState();
 
-    _pages = const [
-      AdminDashboardScreen(),
-      AttendanceDataScreen(),
-      AdminProfileScreen(),
+    _pages = [
+      const AdminDashboardScreen(),
+      const AttendanceDataScreen(),
+      AdminProfileScreen(onLogout: widget.onLogout),
     ];
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(index: _currentIndex, children: _pages),
+      body: Column(
+        children: [
+          if (widget.connected) const _SampleDataBanner(),
+          Expanded(child: IndexedStack(index: _currentIndex, children: _pages)),
+        ],
+      ),
       bottomNavigationBar: SafeArea(
         top: false,
         child: BottomNav(
@@ -62,6 +74,33 @@ class _AdminShellState extends State<AdminShell> {
               label: 'Profil',
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Penanda sementara: tampilan admin tersambung masih memakai data contoh
+/// sampai layar dihubungkan ke fungsi server (getAdminSummary, dst.).
+class _SampleDataBanner extends StatelessWidget {
+  const _SampleDataBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Material(
+      color: Color(0xFFFFE6A6),
+      child: SafeArea(
+        bottom: false,
+        child: SizedBox(
+          width: double.infinity,
+          child: Padding(
+            padding: EdgeInsets.all(6),
+            child: Text(
+              'DATA CONTOH • BELUM TERSAMBUNG KE SERVER',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 11, color: Colors.black87),
+            ),
+          ),
         ),
       ),
     );
