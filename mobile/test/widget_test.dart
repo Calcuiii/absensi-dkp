@@ -58,11 +58,13 @@ void main() {
     await tester.pumpWidget(
       const SiMelayurApp(configurationError: 'Konfigurasi belum tersedia.'),
     );
-    final button = find.widgetWithText(ElevatedButton, 'Masuk dengan Google');
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    final button = find.widgetWithText(OutlinedButton, 'Masuk dengan Google');
     await tester.ensureVisible(button);
-    expect(tester.widget<ElevatedButton>(button).onPressed, isNull);
+    expect(tester.widget<OutlinedButton>(button).onPressed, isNull);
     expect(find.text('Konfigurasi belum tersedia.'), findsOneWidget);
-    expect(find.text('Buka demo peserta'), findsNothing);
+    expect(find.text('Akses administrator'), findsNothing);
     expect(find.text('Presensi Masuk'), findsNothing);
   });
 

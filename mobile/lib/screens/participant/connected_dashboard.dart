@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../models/models.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/attendance_map_view.dart';
 import '../../widgets/common_widgets.dart';
@@ -57,14 +58,6 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
     return latitude is num && longitude is num
         ? LatLng(latitude.toDouble(), longitude.toDouble())
         : null;
-  }
-
-  String? _time(dynamic sample) {
-    if (sample is! Map || sample['at'] is! String) return null;
-    final stamp = DateTime.tryParse(sample['at'] as String);
-    if (stamp == null) return null;
-    return DateFormat('HH.mm')
-        .format(stamp.toUtc().add(const Duration(hours: 7)));
   }
 
   Widget _refreshButton() => IconButton(
@@ -173,8 +166,8 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
   );
 
   List<Widget> _participantHome() {
-    final checkIn = _time(_today['checkIn']);
-    final checkOut = _time(_today['checkOut']);
+    final checkIn = attendanceTime(_today['checkIn']);
+    final checkOut = attendanceTime(_today['checkOut']);
     final office = _officePosition;
     final radius = widget.office?['radiusMeters'];
     return [
@@ -244,12 +237,16 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
             children: [
               _totalRow(
                 'Presensi masuk',
-                _todayRecords.where((r) => _time(r['checkIn']) != null).length,
+                _todayRecords
+                    .where((r) => attendanceTime(r['checkIn']) != null)
+                    .length,
               ),
               const Divider(color: Color(0xFF7997B8)),
               _totalRow(
                 'Presensi pulang',
-                _todayRecords.where((r) => _time(r['checkOut']) != null).length,
+                _todayRecords
+                    .where((r) => attendanceTime(r['checkOut']) != null)
+                    .length,
               ),
             ],
           ),
@@ -330,8 +327,12 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
             spacing: 14,
             runSpacing: 4,
             children: [
-              Text('Masuk ${_time(record['checkIn']) ?? 'belum tercatat'}'),
-              Text('Pulang ${_time(record['checkOut']) ?? 'belum tercatat'}'),
+              Text(
+                'Masuk ${attendanceTime(record['checkIn']) ?? 'belum tercatat'}',
+              ),
+              Text(
+                'Pulang ${attendanceTime(record['checkOut']) ?? 'belum tercatat'}',
+              ),
             ],
           ),
         ],

@@ -65,13 +65,38 @@ class AppLogo extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: AppColors.navy,
-        borderRadius: BorderRadius.circular(size * .26),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF0C2340), Color(0xFF1A5FA8), Color(0xFF168C91)],
+          stops: [0.0, 0.55, 1.0],
+        ),
+        borderRadius: BorderRadius.circular(size * 0.28),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy.withValues(alpha: 0.14),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
-      child: Icon(
-        Icons.sailing_outlined,
-        color: AppColors.cyanLight,
-        size: size * .56,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned(
+            right: -size * 0.15,
+            top: -size * 0.15,
+            child: Container(
+              width: size * 0.52,
+              height: size * 0.52,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: 0.08),
+              ),
+            ),
+          ),
+          Icon(Icons.sailing, color: Colors.white, size: size * 0.48),
+        ],
       ),
     );
   }

@@ -1,202 +1,244 @@
 import 'package:flutter/material.dart';
 
-import '../../data/demo_data.dart';
 import '../../models/models.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
-import '../../widgets/samudra_widgets.dart';
+import '../../widgets/desk_widgets.dart';
 import 'participant_detail_screen.dart';
 
 class AttendanceDataScreen extends StatefulWidget {
-  const AttendanceDataScreen({super.key});
+  const AttendanceDataScreen({
+    super.key,
+    required this.participants,
+    this.date,
+    required this.loaded,
+    required this.busy,
+    required this.onRefresh,
+  });
+
+  final List<AdminAttendanceEntry> participants;
+  final DateTime? date;
+  final bool loaded;
+  final bool busy;
+  final Future<void> Function() onRefresh;
 
   @override
   State<AttendanceDataScreen> createState() => _AttendanceDataScreenState();
 }
 
 class _AttendanceDataScreenState extends State<AttendanceDataScreen> {
-  static final _demoDate = DateTime(2026, 10, 26);
-  static const _statuses = <AttendanceStatus?, String>{
-    null: 'Semua',
-    AttendanceStatus.onTime: 'Tepat',
-    AttendanceStatus.late: 'Terlambat',
-    AttendanceStatus.permission: 'Izin',
-    AttendanceStatus.empty: 'Belum',
-  };
+  static const _statusFilters = ['Semua', 'Sudah pulang', 'Belum pulang'];
+  String _status = 'Semua';
+  String _searchQuery = '';
 
-  DateTime _date = _demoDate;
-  AttendanceStatus? _status;
-  String _query = '';
-
-  Future<void> _pickDate() async {
-    final chosen = await showDatePicker(
-      context: context,
-      initialDate: _date,
-      firstDate: DateTime(2026),
-      lastDate: DateTime(2026, 12, 31),
-    );
-    if (mounted && chosen != null) setState(() => _date = chosen);
-  }
+  List<AdminAttendanceEntry> get _filteredParticipants =>
+      widget.participants.where((participant) {
+        final matchesStatus = switch (_status) {
+          'Sudah pulang' => participant.checkOut != null,
+          'Belum pulang' =>
+            participant.checkIn != null && participant.checkOut == null,
+          _ => true,
+        };
+        return matchesStatus &&
+            participant.name.toLowerCase().contains(_searchQuery);
+      }).toList();
 
   @override
   Widget build(BuildContext context) {
-    final hasData = DateUtils.isSameDay(_date, _demoDate);
-    final dayRecords = hasData ? adminParticipants : const <AdminParticipant>[];
-    final records = dayRecords.where((item) {
-      final match = '${item.name} ${item.activity} ${item.institution}'
-          .toLowerCase()
-          .contains(_query);
-      return match && (_status == null || item.status == _status);
-    }).toList();
-    int count(AttendanceStatus? status) => status == null
-        ? dayRecords.length
-        : dayRecords.where((item) => item.status == status).length;
+    final participants = _filteredParticipants;
 
     return Scaffold(
-      body: Column(
-        children: [
-          SamudraHeader(
-            rings: const [70],
-            ringOffset: const Offset(40, 20),
-            padding: const EdgeInsets.fromLTRB(16, 26, 16, 18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Semantics(
-                          header: true,
-                          child: const Text(
-                            'Data presensi',
-                            style: TextStyle(
-                              fontSize: 26,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -.5,
-                            ),
-                          ),
-                        ),
-                      ),
-                      HeaderIconButton(
-                        icon: Icons.calendar_today_outlined,
-                        label: '${_date.day} ${monthShort(_date.month)}',
-                        tooltip: 'Pilih tanggal, ${attendanceDateLabel(_date)}',
-                        onPressed: _pickDate,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  textInputAction: TextInputAction.search,
-                  style: const TextStyle(fontSize: 15),
-                  decoration: InputDecoration(
-                    prefixIcon: const Icon(
-                      Icons.search_rounded,
-                      color: AppColors.muted,
-                    ),
-                    hintText: 'Cari peserta atau instansi',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide.none,
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
-                  onChanged: (value) =>
-                      setState(() => _query = value.trim().toLowerCase()),
-                ),
-                const SizedBox(height: 14),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final entry in _statuses.entries)
-                      HeaderChip(
-                        height: 36,
-                        label: '${entry.value} ${count(entry.key)}',
-                        selected: _status == entry.key,
-                        onTap: () => setState(() => _status = entry.key),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-              children: [
-                if (records.isEmpty)
-                  EmptyState(
-                    icon: hasData
-                        ? Icons.search_off_outlined
-                        : Icons.event_busy_outlined,
-                    title: hasData
-                        ? 'Peserta tidak ditemukan'
-                        : 'Tidak ada data contoh pada tanggal ini',
-                    message: hasData
-                        ? 'Coba ubah pencarian atau filter status.'
-                        : 'Data contoh tersedia pada 26 Oktober 2026.',
-                    actionLabel: hasData ? null : 'Buka data contoh',
-                    onAction: hasData
-                        ? null
-                        : () => setState(() => _date = _demoDate),
-                  )
-                else
-                  for (final item in records) ...[
-                    _RecordCard(
-                      participant: item,
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) =>
-                              ParticipantDetailScreen(participant: item),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-              ],
-            ),
+      appBar: AppBar(
+        title: const Text('Data Presensi'),
+        actions: [
+          IconButton(
+            tooltip: 'Muat ulang presensi',
+            onPressed: widget.busy ? null : widget.onRefresh,
+            icon: const Icon(Icons.refresh_rounded),
           ),
         ],
       ),
+      body: RefreshIndicator(
+        onRefresh: widget.onRefresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+          children: [
+            if (widget.busy) const LinearProgressIndicator(),
+            if (widget.loaded) ...[
+              InfoCard(
+                child: Row(
+                  children: [
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        color: AppColors.paleBlue,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Icon(
+                        Icons.calendar_month_outlined,
+                        color: AppColors.ocean,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Tanggal Presensi',
+                            style: TextStyle(
+                              color: AppColors.muted,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            widget.date == null
+                                ? 'Presensi hari ini'
+                                : attendanceDate(widget.date!),
+                            style: const TextStyle(
+                              color: AppColors.navy,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      onChanged: (value) => setState(() {
+                        _searchQuery = value.trim().toLowerCase();
+                      }),
+                      textInputAction: TextInputAction.search,
+                      decoration: const InputDecoration(
+                        hintText: 'Cari nama peserta...',
+                        prefixIcon: Icon(Icons.search),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: _statusFilters.map((filter) {
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(filter),
+                        selected: _status == filter,
+                        onSelected: (_) {
+                          setState(() {
+                            _status = filter;
+                          });
+                        },
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Catatan Presensi',
+                      style: TextStyle(
+                        color: AppColors.navy,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '${participants.length} peserta',
+                    style: const TextStyle(
+                      color: AppColors.muted,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (participants.isEmpty)
+                const EmptyState(
+                  icon: Icons.search_off_outlined,
+                  title: 'Data tidak ditemukan',
+                  message: 'Belum ada catatan yang cocok dengan pencarian atau filter.',
+                )
+              else
+                ...participants.map(
+                  (participant) => Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: _AttendanceParticipantCard(
+                      participant: participant,
+                      onTap: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => ParticipantDetailScreen(
+                              participant: participant,
+                              date: widget.date,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 8),
+            ],
+          ],
+        ),
+      ),
     );
   }
-
-  static String attendanceDateLabel(DateTime date) =>
-      '${date.day} ${monthName(date.month)} ${date.year}';
 }
 
-class _RecordCard extends StatelessWidget {
-  const _RecordCard({required this.participant, required this.onTap});
-
-  final AdminParticipant participant;
+class _AttendanceParticipantCard extends StatelessWidget {
+  final AdminAttendanceEntry participant;
   final VoidCallback onTap;
+
+  const _AttendanceParticipantCard({
+    required this.participant,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final (fg, bg) = statusToneColors(toneFor(participant.status));
-    final isPermission = participant.status == AttendanceStatus.permission;
-    return SurfaceCard(
-      radius: 18,
-      padding: const EdgeInsets.all(14),
-      onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    final hasCheckedOut = participant.checkOut != null;
+    final statusColor = hasCheckedOut ? AppColors.ocean : AppColors.success;
+
+    return Card(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
             children: [
-              InitialsAvatar(
-                name: participant.name,
-                background: bg,
-                foreground: participant.status == AttendanceStatus.empty
-                    ? AppColors.ink
-                    : fg,
+              CircleAvatar(
+                radius: 24,
+                backgroundColor: AppColors.paleBlue,
+                child: Text(
+                  _getInitials(participant.name),
+                  style: const TextStyle(
+                    color: AppColors.ocean,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -205,83 +247,102 @@ class _RecordCard extends StatelessWidget {
                   children: [
                     Text(
                       participant.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 15,
+                        color: AppColors.navy,
+                        fontSize: 14,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    Text(
-                      '${participant.activity} · ${participant.institution}',
-                      style: const TextStyle(
-                        color: AppColors.muted,
-                        fontSize: 13,
-                      ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        _TimeItem(
+                          icon: Icons.login_outlined,
+                          label: 'Masuk ${participant.checkIn ?? '—'}',
+                        ),
+                        const SizedBox(width: 10),
+                        _TimeItem(
+                          icon: Icons.logout_outlined,
+                          label: 'Pulang ${participant.checkOut ?? '—'}',
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
-              StatusChip.forStatus(
-                participant.status,
-                label: isPermission ? 'Izin/Sakit' : null,
+              Column(
+                children: [
+                  Icon(
+                    hasCheckedOut
+                        ? Icons.logout_outlined
+                        : Icons.check_circle_outline,
+                    color: statusColor,
+                    size: 20,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    hasCheckedOut ? 'Pulang' : 'Tercatat',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: statusColor,
+                      fontSize: 9,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              if (isPermission)
-                const _Pill(text: 'Izin/sakit tercatat')
-              else if (!participant.hasCheckedIn)
-                const _Pill(text: 'Belum presensi masuk')
-              else ...[
-                _Pill(label: 'Masuk', text: participant.checkIn),
-                _Pill(
-                  label: 'Pulang',
-                  text: participant.hasCheckedOut
-                      ? participant.checkOut
-                      : '--.--',
-                ),
-              ],
-            ],
+        ),
+      ),
+    );
+  }
+
+  String _getInitials(String name) {
+    final parts = name.trim().split(RegExp(r'\s+'));
+
+    if (parts.isEmpty || parts.first.isEmpty) {
+      return '?';
+    }
+
+    if (parts.length == 1) {
+      return parts.first.substring(0, 1).toUpperCase();
+    }
+
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+  }
+}
+
+class _TimeItem extends StatelessWidget {
+  final IconData icon;
+  final String label;
+
+  const _TimeItem({required this.icon, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Flexible(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: AppColors.muted),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              label,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: AppColors.muted,
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
         ],
       ),
     );
   }
-}
-
-class _Pill extends StatelessWidget {
-  const _Pill({required this.text, this.label});
-
-  final String? label;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-    decoration: BoxDecoration(
-      color: AppColors.background,
-      borderRadius: BorderRadius.circular(10),
-    ),
-    child: Text.rich(
-      TextSpan(
-        children: [
-          if (label != null) TextSpan(text: '$label '),
-          TextSpan(
-            text: text,
-            style: TextStyle(
-              fontWeight: label == null ? FontWeight.w500 : FontWeight.w800,
-            ),
-          ),
-        ],
-      ),
-      style: TextStyle(
-        fontSize: 13,
-        color: label == null ? AppColors.muted : AppColors.ink,
-      ),
-    ),
-  );
 }

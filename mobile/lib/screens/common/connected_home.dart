@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../services/laravel_gateway.dart';
+import '../admin/admin_shell.dart';
 import '../participant/connected_dashboard.dart';
 import 'login_screen.dart';
 
@@ -20,6 +21,7 @@ class _ConnectedHomeState extends State<ConnectedHome> {
   Map<String, dynamic>? _access;
   Map<String, dynamic>? _office;
   List<Map<String, dynamic>> _records = [];
+  DateTime? _attendanceDate;
   bool _historyLoaded = false;
   bool _busy = false;
   String? _error;
@@ -35,6 +37,7 @@ class _ConnectedHomeState extends State<ConnectedHome> {
     _access = null;
     _office = null;
     _records = [];
+    _attendanceDate = null;
     _historyLoaded = false;
   }
 
@@ -68,12 +71,14 @@ class _ConnectedHomeState extends State<ConnectedHome> {
     if (!mounted) return;
     final records = result['records'];
     final office = result['office'];
+    final date = result['date'];
     if (records is! List ||
         records.any((record) => record is! Map<String, dynamic>)) {
       throw const ServiceFailure('Riwayat dari server tidak valid.');
     }
     setState(() {
       _records = records.cast<Map<String, dynamic>>();
+      _attendanceDate = date is String ? DateTime.tryParse(date) : null;
       _office = office is Map<String, dynamic> ? office : null;
       _historyLoaded = true;
       if (result['limited'] == true) {
@@ -144,6 +149,19 @@ class _ConnectedHomeState extends State<ConnectedHome> {
   Widget build(BuildContext context) {
     if (_access == null) {
       return LoginScreen(onSignIn: _login, busy: _busy, error: _error);
+    }
+    if (_access!['role'] == 'admin') {
+      return AdminShell(
+        access: _access!,
+        records: _records,
+        date: _attendanceDate,
+        historyLoaded: _historyLoaded,
+        busy: _busy,
+        error: _error,
+        notice: _notice,
+        onRefresh: () => _perform(_refresh),
+        onLogout: _logout,
+      );
     }
     return ConnectedDashboard(
       access: _access!,

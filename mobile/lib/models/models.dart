@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart';
+
 enum UserRole { participant, admin }
 
 enum AttendanceStatus { onTime, late, empty, permission }
@@ -210,4 +212,23 @@ class AttachmentData {
     required this.path,
     required this.source,
   });
+}
+
+class AdminAttendanceEntry {
+  AdminAttendanceEntry.fromRecord(Map<String, dynamic> record)
+    : name = '${record['name'] ?? 'Peserta'}',
+      checkIn = attendanceTime(record['checkIn']),
+      checkOut = attendanceTime(record['checkOut']);
+
+  final String name;
+  final String? checkIn;
+  final String? checkOut;
+}
+
+String? attendanceTime(Object? sample) {
+  if (sample is! Map || sample['at'] is! String) return null;
+  final stamp = DateTime.tryParse(sample['at'] as String);
+  if (stamp == null) return null;
+  return DateFormat('HH.mm')
+      .format(stamp.toUtc().add(const Duration(hours: 7)));
 }

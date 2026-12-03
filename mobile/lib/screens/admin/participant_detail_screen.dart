@@ -1,94 +1,64 @@
 import 'package:flutter/material.dart';
 
-import '../../data/demo_data.dart' as demo;
 import '../../models/models.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
 import '../../widgets/desk_widgets.dart';
-import 'correction_screen.dart';
 
 class ParticipantDetailScreen extends StatelessWidget {
-  const ParticipantDetailScreen({super.key, required this.participant});
+  const ParticipantDetailScreen({
+    super.key,
+    required this.participant,
+    this.date,
+  });
 
-  final AdminParticipant participant;
+  final AdminAttendanceEntry participant;
+  final DateTime? date;
 
   @override
   Widget build(BuildContext context) {
-    final (label, color) = switch (participant.status) {
-      AttendanceStatus.onTime => ('Tepat waktu', AppColors.success),
-      AttendanceStatus.late => ('Terlambat', AppColors.warning),
-      AttendanceStatus.permission => ('Izin/Sakit tercatat', AppColors.info),
-      AttendanceStatus.empty => ('Belum masuk', AppColors.muted),
-    };
-    final isDemoOwner = participant.name == demo.participant.name;
-    return PageShell(
-      title: 'Detail peserta',
-      showBack: true,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(22, 14, 22, 30),
-        children: [
-          DeskHeading(
-            title: participant.name,
-            detail: '${participant.activity} • ${participant.institution}',
-          ),
-          const SizedBox(height: 12),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(color: color),
-          ),
-          const SizedBox(height: 14),
-          AttendanceJournal(
-            date: 'Senin, 26 Oktober 2026 • WIB',
-            checkIn: participant.hasCheckedIn ? participant.checkIn : null,
-            checkOut: participant.hasCheckedOut ? participant.checkOut : null,
-            showCompletion: false,
-          ),
-          const SizedBox(height: 16),
-          ElevatedButton.icon(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => CorrectionScreen(participant: participant),
+    return Scaffold(
+      appBar: AppBar(title: const Text('Detail Presensi')),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+          children: [
+            InfoCard(
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const CircleAvatar(
+                  backgroundColor: AppColors.paleBlue,
+                  foregroundColor: AppColors.ocean,
+                  child: Icon(Icons.person_outline),
+                ),
+                title: Text(participant.name),
+                subtitle: date == null ? null : Text(attendanceDate(date!)),
               ),
             ),
-            icon: const Icon(Icons.edit_calendar_outlined),
-            label: const Text('Koreksi presensi'),
-          ),
-          if (isDemoOwner) ...[
-            const SizedBox(height: 23),
-            const SectionTitle(title: 'Informasi magang'),
-            const SizedBox(height: 10),
+            const SizedBox(height: 16),
+            const SectionTitle(title: 'Catatan Presensi'),
+            const SizedBox(height: 8),
             InfoCard(
               child: Column(
                 children: [
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Email'),
-                    subtitle: Text(demo.participant.email),
+                    leading: const Icon(Icons.login_outlined),
+                    title: const Text('Presensi Masuk'),
+                    trailing: Text(participant.checkIn ?? 'Belum tercatat'),
                   ),
                   const Divider(),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Penempatan'),
-                    subtitle: Text(demo.participant.placement),
-                  ),
-                  const Divider(),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Pembimbing'),
-                    subtitle: Text(demo.participant.supervisor),
+                    leading: const Icon(Icons.logout_outlined),
+                    title: const Text('Presensi Pulang'),
+                    trailing: Text(participant.checkOut ?? 'Belum tercatat'),
                   ),
                 ],
               ),
             ),
           ],
-          if (participant.status == AttendanceStatus.permission) ...[
-            const SizedBox(height: 20),
-            const DemoNote(
-              text: 'Izin atau sakit tercatat. Bukti lampiran tidak tersedia pada data contoh ini.',
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }

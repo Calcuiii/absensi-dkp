@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'screens/common/connected_home.dart';
 import 'screens/common/login_screen.dart';
+import 'screens/common/splash_screen.dart';
 import 'services/laravel_gateway.dart';
 import 'theme/app_theme.dart';
 
@@ -22,7 +23,11 @@ class SiMelayurApp extends StatelessWidget {
       title: 'SI-MELAYUR',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
-      home: error == null ? const ConnectedHome() : LoginScreen(error: error),
+      home: SplashScreen(
+        destination: error == null
+            ? const ConnectedHome()
+            : LoginScreen(error: error),
+      ),
     );
   }
 }

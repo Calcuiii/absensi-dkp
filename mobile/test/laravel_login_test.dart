@@ -9,6 +9,7 @@ import 'package:si_melayur/theme/app_theme.dart';
 
 class LoginGateway extends LaravelGateway {
   final result = Completer<Map<String, dynamic>>();
+  Map<String, dynamic> attendance = {'records': []};
   int attempts = 0;
   @override
   Future<Map<String, dynamic>> signIn() {
@@ -17,7 +18,7 @@ class LoginGateway extends LaravelGateway {
   }
 
   @override
-  Future<Map<String, dynamic>> loadAttendance() async => {'records': []};
+  Future<Map<String, dynamic>> loadAttendance() async => attendance;
 }
 
 void main() {
@@ -31,7 +32,7 @@ void main() {
         home: ConnectedHome(gateway: gateway),
       ),
     );
-    expect(find.text('Presensi magang'), findsOneWidget);
+    expect(find.text('Selamat datang'), findsOneWidget);
     final button = find.text('Masuk dengan Google');
     await tester.ensureVisible(button);
     await tester.tap(button);
@@ -39,8 +40,8 @@ void main() {
     expect(gateway.attempts, 1);
     expect(
       tester
-          .widget<ElevatedButton>(
-            find.widgetWithText(ElevatedButton, 'Masuk dengan Google'),
+          .widget<OutlinedButton>(
+            find.widgetWithText(OutlinedButton, 'Masuk dengan Google'),
           )
           .onPressed,
       isNull,
@@ -86,4 +87,56 @@ void main() {
       expect(find.byType(ConnectedDashboard), findsOneWidget);
     },
   );
+
+  testWidgets('Verified admins see the new tabs with server records', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final gateway = LoginGateway()
+      ..attendance = {
+        'date': '2026-12-03',
+        'records': [
+          {
+            'name': 'Peserta dari API',
+            'checkIn': {'at': '2026-12-03T00:32:00Z'},
+            'checkOut': {'at': '2026-12-03T08:31:00Z'},
+          },
+        ],
+      };
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: ConnectedHome(gateway: gateway),
+      ),
+    );
+    final button = find.text('Masuk dengan Google');
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    gateway.result.complete({
+      'name': 'Admin Terverifikasi',
+      'role': 'admin',
+      'email': 'admin@example.com',
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('Ringkasan Monitoring'), findsOneWidget);
+    expect(find.text('Peserta dari API'), findsOneWidget);
+    await tester.tap(find.text('Data Presensi'));
+    await tester.pumpAndSettle();
+    expect(find.text('Masuk 07.32'), findsOneWidget);
+    expect(find.text('Pulang 15.31'), findsOneWidget);
+    await tester.tap(find.text('Peserta dari API'));
+    await tester.pumpAndSettle();
+    expect(find.text('Detail Presensi'), findsOneWidget);
+    expect(find.text('07.32'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Profil'));
+    await tester.pumpAndSettle();
+    expect(find.text('Admin Terverifikasi'), findsOneWidget);
+    expect(find.text('admin@example.com'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
