@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:si_melayur/app.dart';
-import 'package:si_melayur/screens/common/firebase_app.dart';
 import 'package:si_melayur/screens/common/login_screen.dart';
 import 'package:si_melayur/screens/participant/participant_shell.dart';
 import 'package:si_melayur/screens/participant/attendance_screen.dart';
 import 'package:si_melayur/screens/admin/admin_profile_screen.dart';
-import 'package:si_melayur/screens/admin/attendance_data_screen.dart';
 import 'package:si_melayur/models/models.dart';
 import 'package:si_melayur/theme/app_theme.dart';
 
@@ -25,6 +23,7 @@ void main() {
         250,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.pumpAndSettle();
       await tester.tap(logout);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Keluar'));
@@ -53,35 +52,18 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-    'Missing cloud configuration never enters a simulated real session',
-    (tester) async {
-      await tester.pumpWidget(
-        const FirebaseAppShell(
-          configurationError: 'Konfigurasi belum tersedia.',
-        ),
-      );
-      expect(find.text('Layanan belum disiapkan'), findsOneWidget);
-      expect(find.text('Lihat demo dengan data contoh'), findsOneWidget);
-      expect(find.text('Presensi Masuk'), findsNothing);
-    },
-  );
-
-  testWidgets('Demo keeps an explicit data label and completes login', (
+  testWidgets('Missing API configuration disables Google sign-in', (
     tester,
   ) async {
-    await tester.pumpWidget(const SiMelayurApp());
-    expect(find.text('MODE DEMO • DATA CONTOH'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 2));
-    await tester.pumpAndSettle();
-    expect(find.byType(LoginScreen), findsOneWidget);
-    await tester.ensureVisible(find.text('Buka demo peserta'));
-    await tester.tap(find.text('Buka demo peserta'));
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 2));
-    await tester.pumpAndSettle();
-    expect(find.byType(ParticipantShell), findsOneWidget);
-    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(
+      const SiMelayurApp(configurationError: 'Konfigurasi belum tersedia.'),
+    );
+    final button = find.widgetWithText(ElevatedButton, 'Masuk dengan Google');
+    await tester.ensureVisible(button);
+    expect(tester.widget<ElevatedButton>(button).onPressed, isNull);
+    expect(find.text('Konfigurasi belum tersedia.'), findsOneWidget);
+    expect(find.text('Buka demo peserta'), findsNothing);
+    expect(find.text('Presensi Masuk'), findsNothing);
   });
 
   testWidgets('Invalid simulated location disables attendance confirmation', (
@@ -108,45 +90,6 @@ void main() {
     );
     final button = tester.widget<ElevatedButton>(confirmation);
     expect(button.onPressed, isNull);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('Admin demo opens the selected participant and their times', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(340, 740);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-
-    await tester.pumpWidget(const SiMelayurApp());
-    await tester.pump(const Duration(seconds: 2));
-    await tester.pumpAndSettle();
-    final openAdmin = find.text('Buka demo admin');
-    await tester.ensureVisible(openAdmin);
-    await tester.tap(openAdmin);
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 2));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Data Presensi'));
-    await tester.pumpAndSettle();
-    final participant = find.text('Siti Rahma');
-    final list = find.descendant(
-      of: find.byType(AttendanceDataScreen),
-      matching: find.byType(ListView),
-    );
-    final scrollable = find
-        .descendant(of: list, matching: find.byType(Scrollable))
-        .first;
-    await tester.scrollUntilVisible(participant, 130, scrollable: scrollable);
-    await tester.pumpAndSettle();
-    await tester.tap(participant);
-    await tester.pumpAndSettle();
-
-    expect(find.text('Siti Rahma'), findsOneWidget);
-    expect(find.text('07.45'), findsOneWidget);
-    expect(find.text('07.28'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../theme/app_theme.dart';
 import '../../widgets/attendance_map_view.dart';
@@ -19,6 +20,7 @@ class ConnectedDashboard extends StatefulWidget {
     required this.onCheckIn,
     required this.onCheckOut,
     required this.onLogout,
+    this.office,
     this.error,
     this.notice,
     this.now,
@@ -26,6 +28,7 @@ class ConnectedDashboard extends StatefulWidget {
 
   final Map<String, dynamic> access;
   final List<Map<String, dynamic>> records;
+  final Map<String, dynamic>? office;
   final bool historyLoaded;
   final bool busy;
   final VoidCallback onRefresh, onCheckIn, onCheckOut, onLogout;
@@ -48,6 +51,13 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
   Iterable<Map<String, dynamic>> get _todayRecords =>
       widget.records.where((record) => record['date'] == _day);
   Map<String, dynamic> get _today => _todayRecords.firstOrNull ?? const {};
+  LatLng? get _officePosition {
+    final latitude = widget.office?['latitude'];
+    final longitude = widget.office?['longitude'];
+    return latitude is num && longitude is num
+        ? LatLng(latitude.toDouble(), longitude.toDouble())
+        : null;
+  }
 
   String? _time(dynamic sample) {
     if (sample is! Map || sample['at'] is! String) return null;
@@ -165,6 +175,8 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
   List<Widget> _participantHome() {
     final checkIn = _time(_today['checkIn']);
     final checkOut = _time(_today['checkOut']);
+    final office = _officePosition;
+    final radius = widget.office?['radiusMeters'];
     return [
       if (widget.historyLoaded)
         AttendanceJournal(
@@ -174,7 +186,7 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
           participantName: _name,
           action: checkOut == null
               ? ElevatedButton.icon(
-                  onPressed: widget.busy
+                  onPressed: widget.busy || office == null || radius is! num
                       ? null
                       : checkIn == null
                       ? widget.onCheckIn
@@ -200,16 +212,20 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
       const SizedBox(height: 22),
       const SectionTitle(title: 'Lokasi kantor DKP Jatim'),
       const SizedBox(height: 8),
-      const AttendanceMapView(
-        height: 190,
-        officeName: 'Kantor DKP Jatim',
-        radiusMeters: 100,
-      ),
-      const SizedBox(height: 8),
-      const Text(
-        'Area pada peta adalah panduan. Lokasi diperiksa saat kamu mencatat presensi.',
-        style: TextStyle(color: AppColors.muted),
-      ),
+      if (office != null && radius is num) ...[
+        AttendanceMapView(
+          height: 190,
+          officeName: 'Kantor DKP Jatim',
+          officeLocation: office,
+          radiusMeters: radius.toDouble(),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Lokasi diperiksa saat kamu mencatat presensi.',
+          style: TextStyle(color: AppColors.muted),
+        ),
+      ] else if (widget.historyLoaded)
+        const Text('Area presensi belum disiapkan. Hubungi pengelola.'),
     ];
   }
 
@@ -309,7 +325,7 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (_admin) Text('ID peserta: ${record['uid'] ?? 'Tidak tersedia'}'),
+          if (_admin) Text('${record['name'] ?? record['uid'] ?? 'Peserta'}'),
           Wrap(
             spacing: 14,
             runSpacing: 4,
@@ -344,6 +360,22 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
             title: const Text('Peran'),
             subtitle: Text(_admin ? 'Admin/PJ' : 'Peserta'),
           ),
+          if (!_admin && widget.access['institution'] != null)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Institusi asal'),
+              subtitle: Text('${widget.access['institution']}'),
+            ),
+          if (!_admin &&
+              widget.access['startDate'] != null &&
+              widget.access['endDate'] != null)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Periode magang'),
+              subtitle: Text(
+                '${widget.access['startDate']} – ${widget.access['endDate']}',
+              ),
+            ),
         ],
       ),
     ),

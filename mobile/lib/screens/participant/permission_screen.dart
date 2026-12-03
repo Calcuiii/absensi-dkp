@@ -3,10 +3,13 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../data/demo_data.dart';
 import '../../models/models.dart';
+import '../../services/pj_contact.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
 import '../../widgets/desk_widgets.dart';
+import '../../widgets/samudra_widgets.dart';
 
 class PermissionScreen extends StatefulWidget {
   const PermissionScreen({super.key});
@@ -57,125 +60,211 @@ class _PermissionScreenState extends State<PermissionScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return PageShell(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(22, 25, 22, 30),
+    return Scaffold(
+      body: ListView(
+        padding: EdgeInsets.zero,
         children: [
-          const DeskHeading(
-            title: 'Izin dan sakit',
-            detail: 'Hubungi PJ melalui WhatsApp terlebih dahulu, lalu simpan bukti di sini.',
-          ),
-          const SizedBox(height: 18),
-          ElevatedButton.icon(
-            onPressed: _openForm,
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('Tambah catatan'),
-          ),
-          const SizedBox(height: 22),
-          const SectionTitle(title: 'Catatan tersimpan'),
-          const SizedBox(height: 10),
-          if (_records.isEmpty)
-            const EmptyState(
-              icon: Icons.description_outlined,
-              title: 'Belum ada catatan',
-              message:
-                  'Catatan izin atau sakit yang disimpan akan muncul di sini.',
+          SamudraHeader(
+            rings: const [70],
+            ringOffset: const Offset(40, 20),
+            padding: const EdgeInsets.fromLTRB(20, 28, 20, 70),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(
+                  header: true,
+                  child: const Text(
+                    'Izin dan sakit',
+                    style: TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -.5,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Kabari PJ lebih dulu, lalu simpan bukti di sini.',
+                  style: TextStyle(color: AppColors.headerMuted, fontSize: 14),
+                ),
+              ],
             ),
-          ..._records.map(_buildPermissionItem),
+          ),
+          OverlapBody(
+            overlap: 48,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _supervisorCard(),
+                  const SizedBox(height: 22),
+                  const SectionHeader(title: 'Catatan tersimpan'),
+                  const SizedBox(height: 10),
+                  if (_records.isEmpty)
+                    const EmptyState(
+                      icon: Icons.description_outlined,
+                      title: 'Belum ada catatan',
+                      message: 'Catatan izin atau sakit yang disimpan akan muncul di sini.',
+                    ),
+                  ..._records.map(_buildPermissionItem),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
 
+  Widget _supervisorCard() => FloatingCard(
+    radius: 22,
+    padding: const EdgeInsets.all(16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            InitialsAvatar(name: participant.supervisor, size: 44),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    participant.supervisor,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const Text(
+                    'PJ / pembimbing kamu',
+                    style: TextStyle(color: AppColors.muted, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: ElevatedButton.icon(
+                onPressed: () => openPjChat(
+                  context,
+                  supervisor: participant.supervisor,
+                  participantName: participant.name,
+                  phone: participant.supervisorPhone,
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.whatsapp,
+                  minimumSize: const Size(48, 48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  textStyle: const TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                icon: const Icon(Icons.chat_outlined, size: 18),
+                label: const Text('Chat PJ'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: ElevatedButton.icon(
+                onPressed: _openForm,
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  textStyle: const TextStyle(
+                    fontFamily: AppTheme.fontFamily,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Catat izin'),
+              ),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+
   Widget _buildPermissionItem(PermissionRecord record) {
-    final bool isSick = record.type == PermissionType.sick;
-
-    final IconData icon = isSick
-        ? Icons.sick_outlined
-        : Icons.assignment_outlined;
-
-    final Color color = isSick ? AppColors.danger : AppColors.info;
-
-    final String typeLabel = isSick ? 'Sakit' : 'Izin Keperluan';
-
-    final String date = record.startDate == record.endDate
+    final isSick = record.type == PermissionType.sick;
+    final start = parseIndonesianDate(record.startDate);
+    final end = parseIndonesianDate(record.endDate);
+    final days = start != null && end != null
+        ? end.difference(start).inDays + 1
+        : 1;
+    final title = isSick
+        ? 'Sakit${days > 1 ? ' · $days hari' : ''}'
+        : 'Izin keperluan${days > 1 ? ' · $days hari' : ''}';
+    final date = start == null || end == null
         ? record.startDate
-        : '${record.startDate} – ${record.endDate}';
+        : start == end
+        ? '${start.day} ${monthShort(start.month)} ${start.year}'
+        : start.month == end.month
+        ? '${start.day}–${end.day} ${monthShort(end.month)} ${end.year}'
+        : '${start.day} ${monthShort(start.month)} – '
+              '${end.day} ${monthShort(end.month)} ${end.year}';
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: InfoCard(
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: () => _showRecordDetail(record),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(13),
+      child: SurfaceCard(
+        radius: 18,
+        padding: const EdgeInsets.all(14),
+        onTap: () => _showRecordDetail(record),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 ),
-                child: Icon(icon, color: color),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      date,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.navy,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      typeLabel,
-                      style: TextStyle(
-                        color: color,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      record.description,
-                      style: const TextStyle(
-                        color: AppColors.muted,
-                        fontSize: 12,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.attach_file,
-                          size: 14,
-                          color: AppColors.muted,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          record.hasAttachment
-                              ? '1 lampiran'
-                              : 'Tanpa lampiran',
-                          style: const TextStyle(
-                            color: AppColors.muted,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                StatusChip(
+                  label: isSick ? 'Sakit' : 'Izin',
+                  tone: StatusTone.info,
                 ),
-              ),
-              const SizedBox(width: 6),
-              const Icon(Icons.chevron_right, color: AppColors.muted),
-            ],
-          ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '$date · ${record.description}',
+              style: const TextStyle(color: AppColors.muted, fontSize: 13),
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                const Icon(
+                  Icons.attach_file_rounded,
+                  size: 14,
+                  color: AppColors.muted,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  record.hasAttachment ? '1 lampiran' : 'Tanpa lampiran',
+                  style: const TextStyle(color: AppColors.muted, fontSize: 12),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

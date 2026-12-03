@@ -1,27 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../data/demo_data.dart';
+import '../../services/pj_contact.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
-import '../../widgets/desk_widgets.dart';
+import '../../widgets/samudra_widgets.dart';
 import '../common/login_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
-
-  String _getInitials(String name) {
-    final parts = name.trim().split(RegExp(r'\s+'));
-
-    if (parts.isEmpty) return 'P';
-
-    if (parts.length == 1) {
-      return parts.first
-          .substring(0, parts.first.length >= 2 ? 2 : 1)
-          .toUpperCase();
-    }
-
-    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
-  }
 
   void _logout(BuildContext context) {
     Navigator.of(context).pushAndRemoveUntil(
@@ -32,195 +19,217 @@ class ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final initials = _getInitials(participant.name);
+    final today = nowWib();
+    final total = participantEnd.difference(participantStart).inDays + 1;
+    final day =
+        (DateTime(
+                  today.year,
+                  today.month,
+                  today.day,
+                ).difference(participantStart).inDays +
+                1)
+            .clamp(0, total);
+    final percent = (day / total * 100).round();
+    String short(DateTime date) =>
+        '${date.day} ${monthShort(date.month)} ${date.year}';
 
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(title: const Text('Profil')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+        padding: EdgeInsets.zero,
         children: [
-          AccountHeading(
-            name: participant.name,
-            email: participant.email,
-            initials: initials,
-            status: const StatusPill(
-              text: 'Peserta aktif',
-              icon: Icons.check_circle_outline,
-              color: AppColors.success,
+          SamudraHeader(
+            rings: const [80],
+            ringOffset: Offset(MediaQuery.sizeOf(context).width / 2, 70),
+            padding: const EdgeInsets.fromLTRB(20, 32, 20, 26),
+            child: Center(
+              child: Column(
+                children: [
+                  InitialsAvatar(
+                    name: participant.name,
+                    size: 84,
+                    radius: 28,
+                    background: AppColors.cyanLight,
+                  ),
+                  const SizedBox(height: 14),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      participant.name,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    participant.email,
+                    style: const TextStyle(
+                      color: AppColors.headerMuted,
+                      fontSize: 14,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF065F46),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      'Peserta aktif · ${participant.activity}',
+                      style: const TextStyle(
+                        color: AppColors.successBg,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-
-          const SizedBox(height: 24),
-
-          // =========================
-          // DATA PESERTA
-          // =========================
-          const SectionTitle(title: 'Informasi Peserta'),
-          const SizedBox(height: 10),
-
-          InfoCard(
+          Padding(
+            padding: const EdgeInsets.all(16),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _infoRow(
-                  Icons.school_outlined,
-                  'Instansi asal',
-                  participant.institution,
+                SurfaceCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ValueRow(
+                        label: 'Periode magang',
+                        value: '$percent%',
+                        valueColor: AppColors.muted,
+                        bold: false,
+                      ),
+                      const SizedBox(height: 10),
+                      ProgressBar(
+                        value: day / total,
+                        color: AppColors.cyan,
+                        semanticsLabel: 'Periode berjalan $percent persen',
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            short(participantStart),
+                            style: const TextStyle(
+                              color: AppColors.muted,
+                              fontSize: 13,
+                            ),
+                          ),
+                          Text(
+                            short(participantEnd),
+                            style: const TextStyle(
+                              color: AppColors.muted,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-                _divider(),
-                _infoRow(
-                  Icons.work_outline,
-                  'Jenis kegiatan',
-                  participant.activity,
+                const SizedBox(height: 12),
+                SurfaceCard(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Column(
+                    children: [
+                      _infoRow('Instansi asal', participant.institution),
+                      const Divider(),
+                      _infoRow('Jenis kegiatan', participant.activity),
+                      const Divider(),
+                      _infoRow('Penempatan', 'DKP Jatim, Surabaya'),
+                      const Divider(),
+                      _supervisorRow(context),
+                    ],
+                  ),
                 ),
-                _divider(),
-                _infoRow(
-                  Icons.location_on_outlined,
-                  'Penempatan',
-                  participant.placement,
+                const SizedBox(height: 12),
+                const DemoNote(
+                  text:
+                      'Data utama bersumber dari SI-MELAYUR. Peserta tidak dapat '
+                      'mengubah data ini dari aplikasi.',
                 ),
-                _divider(),
-                _infoRow(
-                  Icons.person_outline,
-                  'PJ/Pembimbing',
-                  participant.supervisor,
+                const SizedBox(height: 16),
+                SizedBox(
+                  height: 52,
+                  child: OutlinedButton(
+                    onPressed: () => _showLogoutConfirmation(context),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.danger,
+                      side: const BorderSide(color: Color(0xFFFCA5A5)),
+                      backgroundColor: AppColors.white,
+                    ),
+                    child: const Text('Keluar / Ganti Akun'),
+                  ),
                 ),
-                _divider(),
-                _infoRow(
-                  Icons.calendar_today_outlined,
-                  'Periode',
-                  '${participant.startDate} — ${participant.endDate}',
-                ),
-                _divider(),
-                _statusRow(),
               ],
             ),
           ),
-
-          const SizedBox(height: 18),
-
-          // =========================
-          // INFORMATION NOTE
-          // =========================
-          const DemoNote(
-            text:
-                'Data utama bersumber dari SI-MELAYUR dan ditampilkan sebagai '
-                'informasi. Peserta tidak dapat mengubah data utama dari aplikasi ini.',
-          ),
-
-          const SizedBox(height: 22),
-
-          // =========================
-          // LOGOUT
-          // =========================
-          SizedBox(
-            width: double.infinity,
-            height: 50,
-            child: OutlinedButton.icon(
-              onPressed: () => _showLogoutConfirmation(context),
-              icon: const Icon(Icons.logout_outlined),
-              label: const Text(
-                'Keluar / Ganti Akun',
-                style: TextStyle(fontWeight: FontWeight.w800),
-              ),
-            ),
-          ),
         ],
       ),
     );
   }
 
-  Widget _infoRow(IconData icon, String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 13),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: AppColors.paleBlue,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 18, color: AppColors.ocean),
+  Widget _infoRow(String label, String value) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 14),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(color: AppColors.muted, fontSize: 14),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(
-                    color: AppColors.muted,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  value,
-                  style: const TextStyle(
-                    color: AppColors.navy,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13,
-                    height: 1.35,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+        ),
+      ],
+    ),
+  );
 
-  Widget _divider() {
-    return Divider(height: 1, color: AppColors.muted.withValues(alpha: 0.10));
-  }
-
-  Widget _statusRow() {
-    return const Padding(
-      padding: EdgeInsets.symmetric(vertical: 13),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          SizedBox(
-            width: 34,
-            height: 34,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: AppColors.paleBlue,
-                borderRadius: BorderRadius.all(Radius.circular(10)),
-              ),
-              child: Icon(
-                Icons.verified_outlined,
-                size: 18,
-                color: AppColors.ocean,
-              ),
-            ),
+  Widget _supervisorRow(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: Row(
+      children: [
+        const Text(
+          'PJ',
+          style: TextStyle(color: AppColors.muted, fontSize: 14),
+        ),
+        const Spacer(),
+        TextButton.icon(
+          onPressed: () => openPjChat(
+            context,
+            supervisor: participant.supervisor,
+            participantName: participant.name,
+            phone: participant.supervisorPhone,
           ),
-          SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'Status periode',
-              style: TextStyle(
-                color: AppColors.muted,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+          style: TextButton.styleFrom(
+            foregroundColor: AppColors.whatsapp,
+            padding: const EdgeInsets.only(left: 8),
           ),
-          StatusPill(
-            text: 'Sedang Berlangsung',
-            icon: Icons.check_circle_outline,
-            color: AppColors.success,
+          iconAlignment: IconAlignment.end,
+          icon: const Icon(Icons.chat_outlined, size: 16),
+          label: Text(
+            participant.supervisor,
+            style: const TextStyle(fontWeight: FontWeight.w800),
           ),
-        ],
-      ),
-    );
-  }
+        ),
+      ],
+    ),
+  );
 
   void _showLogoutConfirmation(BuildContext context) {
     showDialog<void>(
@@ -247,6 +256,10 @@ class ProfileScreen extends StatelessWidget {
                 Navigator.of(dialogContext).pop();
                 _logout(context);
               },
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size(96, 44),
+                backgroundColor: AppColors.danger,
+              ),
               child: const Text('Keluar'),
             ),
           ],

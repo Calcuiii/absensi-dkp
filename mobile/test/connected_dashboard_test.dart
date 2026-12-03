@@ -13,6 +13,7 @@ void main() {
     WidgetTester tester, {
     List<Map<String, dynamic>> records = const [],
     bool loaded = true,
+    String role = 'participant',
     VoidCallback? onCheckIn,
   }) async {
     tester.view.resetPhysicalSize();
@@ -54,10 +55,15 @@ void main() {
         home: RepaintBoundary(
           key: const ValueKey('preview'),
           child: ConnectedDashboard(
-            access: const {
+            access: {
               'name': 'Peserta Terverifikasi',
               'email': 'uji@example.com',
-              'role': 'participant',
+              'role': role,
+            },
+            office: const {
+              'latitude': -7.328587,
+              'longitude': 112.72936,
+              'radiusMeters': 75,
             },
             records: records,
             historyLoaded: loaded,
@@ -145,6 +151,27 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Riwayat belum dimuat'), findsOneWidget);
       expect(find.text('Belum ada catatan presensi'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Admin sees the participant name and recorded time from the API',
+    (tester) async {
+      await show(
+        tester,
+        role: 'admin',
+        records: [
+          {
+            'name': 'Peserta dari Server',
+            'date': '2026-11-08',
+            'checkIn': {'at': '2026-11-08T00:45:00Z'},
+          },
+        ],
+      );
+      await tester.tap(find.text('Data Presensi'));
+      await tester.pumpAndSettle();
+      expect(find.text('Peserta dari Server'), findsOneWidget);
+      expect(find.text('Masuk 07.45'), findsOneWidget);
     },
   );
 }

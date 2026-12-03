@@ -26,8 +26,12 @@ class MarinePanel extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: dark
-              ? const [Color(0xFF163F73), Color(0xFF0C2B51)]
-              : const [Color(0xFFF2F8FF), Color(0xFFDCEEFF), Color(0xFFBEDCF9)],
+              ? const [AppColors.headerSurface, AppColors.navy]
+              : const [
+                  AppColors.background,
+                  AppColors.paleBlue,
+                  AppColors.navIndicator,
+                ],
         ),
       ),
       child: CustomPaint(
@@ -156,7 +160,7 @@ class AttendanceCover extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 12,
                   height: 1.35,
-                  color: Color(0xFF315474),
+                  color: AppColors.muted,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -179,7 +183,7 @@ class AttendanceCover extends StatelessWidget {
                 Text(
                   completed ? 'Presensi lengkap' : 'Jam masuk tercatat',
                   style: const TextStyle(
-                    color: Color(0xFF075A50),
+                    color: AppColors.success,
                     fontWeight: FontWeight.w700,
                   ),
                 ),

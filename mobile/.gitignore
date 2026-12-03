@@ -48,3 +48,4 @@ app.*.map.json
 .widget_preview/
 firebase-config.local.json
 android/app/google-services.json
+attendance-config.local.json

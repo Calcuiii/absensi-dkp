@@ -35,6 +35,9 @@ class Participant {
   final String placement;
   final String status;
 
+  /// Nomor WhatsApp PJ (format internasional tanpa +), kosong jika belum ada.
+  final String supervisorPhone;
+
   const Participant({
     required this.name,
     required this.email,
@@ -45,6 +48,7 @@ class Participant {
     required this.endDate,
     required this.placement,
     required this.status,
+    this.supervisorPhone = '',
   });
 }
 

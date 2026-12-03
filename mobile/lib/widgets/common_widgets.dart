@@ -35,15 +35,8 @@ class PageShell extends StatelessWidget {
             ),
       body: SafeArea(
         top: title == null,
-        child: DecoratedBox(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFFE6F0FE), AppColors.background],
-              stops: [0, .24],
-            ),
-          ),
+        child: ColoredBox(
+          color: AppColors.background,
           child: Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
@@ -72,16 +65,12 @@ class AppLogo extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppColors.ocean, AppColors.navy],
-        ),
+        color: AppColors.navy,
         borderRadius: BorderRadius.circular(size * .26),
       ),
       child: Icon(
         Icons.sailing_outlined,
-        color: Colors.white,
+        color: AppColors.cyanLight,
         size: size * .56,
       ),
     );
@@ -110,7 +99,7 @@ class StatusPill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -404,10 +393,84 @@ class BottomNav extends StatelessWidget {
         color: AppColors.white,
         border: Border(top: BorderSide(color: AppColors.border)),
       ),
-      child: NavigationBar(
-        selectedIndex: currentIndex,
-        onDestinationSelected: onTap,
-        destinations: destinations,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
+          child: Row(
+            children: [
+              for (final (index, item) in destinations.indexed)
+                Expanded(
+                  child: _NavItem(
+                    destination: item,
+                    selected: index == currentIndex,
+                    onTap: () => onTap(index),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavItem extends StatelessWidget {
+  const _NavItem({
+    required this.destination,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final NavigationDestination destination;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? AppColors.navy : AppColors.muted;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                width: 56,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: selected ? AppColors.navIndicator : Colors.transparent,
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: IconTheme(
+                  data: IconThemeData(color: color, size: 22),
+                  child: ExcludeSemantics(
+                    child: selected
+                        ? destination.selectedIcon ?? destination.icon
+                        : destination.icon,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                destination.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

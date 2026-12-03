@@ -54,7 +54,7 @@ class _AdminShellState extends State<AdminShell> {
             NavigationDestination(
               icon: Icon(Icons.fact_check_outlined),
               selectedIcon: Icon(Icons.fact_check),
-              label: 'Data Presensi',
+              label: 'Presensi',
             ),
             NavigationDestination(
               icon: Icon(Icons.person_outline),

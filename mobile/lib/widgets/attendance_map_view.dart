@@ -13,6 +13,9 @@ class AttendanceMapView extends StatefulWidget {
     this.isUserInside = true,
     this.officeName = 'DKP Provinsi Jawa Timur',
     this.height = 240,
+    this.borderRadius = 12,
+    this.showCaption = true,
+    this.userCaption,
   });
 
   final LatLng officeLocation;
@@ -21,6 +24,13 @@ class AttendanceMapView extends StatefulWidget {
   final bool isUserInside;
   final String officeName;
   final double height;
+  final double borderRadius;
+
+  /// Teks radius & atribusi di bawah peta. Matikan jika layar menampilkannya sendiri.
+  final bool showCaption;
+
+  /// Label kecil di bawah titik pengguna, misalnya "Kamu · 12 m dari kantor".
+  final String? userCaption;
 
   @override
   State<AttendanceMapView> createState() => _AttendanceMapViewState();
@@ -36,10 +46,8 @@ class _AttendanceMapViewState extends State<AttendanceMapView> {
     final radiusMeters = widget.radiusMeters;
     final officeName = widget.officeName;
     final isUserInside = widget.isUserInside;
-    final areaColor = user == null
-        ? AppColors.ocean
-        : isUserInside
-        ? AppColors.success
+    final areaColor = user == null || isUserInside
+        ? const Color(0xFF0284C7)
         : AppColors.danger;
     return Semantics(
       label: 'Peta $officeName. Radius ${radiusMeters.round()} meter.',
@@ -47,7 +55,7 @@ class _AttendanceMapViewState extends State<AttendanceMapView> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(widget.borderRadius),
             child: SizedBox(
               height: widget.height,
               child: FlutterMap(
@@ -92,7 +100,8 @@ class _AttendanceMapViewState extends State<AttendanceMapView> {
                         point: officeLocation,
                         radius: radiusMeters,
                         useRadiusInMeter: true,
-                        color: areaColor.withValues(alpha: .18),
+                        color: (isUserInside ? AppColors.cyan : areaColor)
+                            .withValues(alpha: .14),
                         borderColor: areaColor,
                         borderStrokeWidth: 2,
                       ),
@@ -110,15 +119,45 @@ class _AttendanceMapViewState extends State<AttendanceMapView> {
                           label: officeName,
                         ),
                       ),
+                      if (user != null && widget.userCaption != null)
+                        Marker(
+                          point: user,
+                          width: 200,
+                          height: 120,
+                          child: Column(
+                            children: [
+                              const SizedBox(height: 90),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.navy,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  widget.userCaption!,
+                                  maxLines: 1,
+                                  style: const TextStyle(
+                                    color: AppColors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       if (user != null)
                         Marker(
                           point: user,
-                          width: 30,
-                          height: 30,
-                          child: _MapMarker(
-                            icon: Icons.person_rounded,
-                            color: areaColor,
-                            label: 'Posisi perangkat',
+                          width: 58,
+                          height: 58,
+                          child: _UserDot(
+                            color: isUserInside
+                                ? AppColors.navy
+                                : AppColors.danger,
                           ),
                         ),
                     ],
@@ -127,22 +166,24 @@ class _AttendanceMapViewState extends State<AttendanceMapView> {
               ),
             ),
           ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 12,
-            runSpacing: 4,
-            children: [
-              Text(
-                'Radius ${radiusMeters.round()} m',
-                style: const TextStyle(color: AppColors.muted, fontSize: 12),
-              ),
-              const Text(
-                '© OpenStreetMap contributors',
-                style: TextStyle(color: AppColors.muted, fontSize: 12),
-              ),
-            ],
-          ),
-          if (_tileFailed)
+          if (widget.showCaption) ...[
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 12,
+              runSpacing: 4,
+              children: [
+                Text(
+                  'Radius ${radiusMeters.round()} m',
+                  style: const TextStyle(color: AppColors.muted, fontSize: 12),
+                ),
+                const Text(
+                  '© OpenStreetMap contributors',
+                  style: TextStyle(color: AppColors.muted, fontSize: 12),
+                ),
+              ],
+            ),
+          ],
+          if (_tileFailed && widget.showCaption)
             const Padding(
               padding: EdgeInsets.only(top: 4),
               child: Text(
@@ -175,5 +216,34 @@ class _MapMarker extends StatelessWidget {
       border: Border.all(color: AppColors.white, width: 2),
     ),
     child: Icon(icon, color: AppColors.white, size: 18, semanticLabel: label),
+  );
+}
+
+/// Titik posisi pengguna: lingkaran berbingkai putih dengan halo cyan.
+class _UserDot extends StatelessWidget {
+  const _UserDot({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Posisi perangkat',
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: AppColors.cyan.withValues(alpha: .25),
+      ),
+      child: Center(
+        child: Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: color,
+            border: Border.all(color: AppColors.white, width: 4),
+          ),
+        ),
+      ),
+    ),
   );
 }

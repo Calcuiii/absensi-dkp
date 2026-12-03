@@ -3,215 +3,296 @@ import 'package:flutter/material.dart';
 import '../../data/demo_data.dart';
 import '../../models/models.dart';
 import '../../theme/app_theme.dart';
-import '../../widgets/common_widgets.dart';
-import '../../widgets/desk_widgets.dart';
-import '../../widgets/marine_widgets.dart';
+import '../../widgets/samudra_widgets.dart';
 import 'participant_detail_screen.dart';
 
-class AdminDashboardScreen extends StatefulWidget {
+class AdminDashboardScreen extends StatelessWidget {
   const AdminDashboardScreen({super.key});
 
-  @override
-  State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
-}
+  static const _overlap = 56.0;
 
-class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
-  String _query = '';
+  int _count(AttendanceStatus status) =>
+      adminParticipants.where((item) => item.status == status).length;
+
+  void _open(BuildContext context, AdminParticipant item) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ParticipantDetailScreen(participant: item),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
-    final type = Theme.of(context).textTheme;
-    final matched = adminParticipants
-        .where(
-          (item) => ('${item.name} ${item.activity} ${item.institution}')
-              .toLowerCase()
-              .contains(_query),
-        )
-        .toList();
+    final total = adminParticipants.length;
     final arrived = adminParticipants.where((item) => item.hasCheckedIn).length;
-    final absent = adminParticipants
-        .where((item) => item.status == AttendanceStatus.empty)
-        .length;
-    final late = adminParticipants
-        .where((item) => item.status == AttendanceStatus.late)
-        .length;
-    final excused = adminParticipants
-        .where((item) => item.status == AttendanceStatus.permission)
-        .length;
+    final attention = [
+      ...adminParticipants.where((p) => p.status == AttendanceStatus.empty),
+      ...adminParticipants.where((p) => p.status == AttendanceStatus.late),
+      ...adminParticipants.where(
+        (p) => p.status == AttendanceStatus.permission,
+      ),
+    ];
 
-    return PageShell(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(22, 25, 22, 30),
+    return Scaffold(
+      body: ListView(
+        padding: EdgeInsets.zero,
         children: [
-          const DeskHeading(
-            title: 'Ringkasan kehadiran',
-            detail: 'Senin, 26 Oktober 2026',
+          SamudraHeader(
+            waves: true,
+            rings: const [80],
+            ringOffset: const Offset(50, 30),
+            padding: const EdgeInsets.fromLTRB(20, 26, 20, 84),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'PJ · Budi Santoso',
+                            style: TextStyle(
+                              color: AppColors.headerMuted,
+                              fontSize: 13,
+                            ),
+                          ),
+                          Text(
+                            'Senin, 26 Okt 2026',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    HeaderIconButton(
+                      icon: Icons.download_rounded,
+                      label: 'Rekap',
+                      tooltip: 'Unduh rekap',
+                      onPressed: () => ScaffoldMessenger.of(context)
+                          .showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Unduh rekap belum tersedia di mode demo.',
+                              ),
+                            ),
+                          ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  children: [
+                    RingProgress(
+                      value: total == 0 ? 0 : arrived / total,
+                      label: '$arrived/$total',
+                      semanticsLabel:
+                          '$arrived dari $total peserta sudah masuk',
+                      size: 96,
+                      stroke: 12,
+                      color: AppColors.cyanLight,
+                      track: AppColors.waveLine,
+                      labelColor: AppColors.white,
+                    ),
+                    const SizedBox(width: 18),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              '$arrived peserta sudah masuk',
+                              style: const TextStyle(
+                                fontSize: 28,
+                                height: 1.08,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -.5,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Peserta bimbingan kamu',
+                            style: TextStyle(
+                              color: AppColors.headerMuted,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 22),
-          MarinePanel(
-            dark: true,
+          OverlapBody(
+            overlap: _overlap,
             child: Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          'Sudah presensi masuk',
-                          style: type.bodyMedium?.copyWith(
-                            color: AppColors.paleBlue,
-                          ),
+                        child: _CountCard(
+                          value: _count(AttendanceStatus.empty),
+                          label: 'Belum masuk',
                         ),
                       ),
-                      const Icon(
-                        Icons.assignment_turned_in_outlined,
-                        color: AppColors.paleBlue,
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _CountCard(
+                          value: _count(AttendanceStatus.late),
+                          label: 'Terlambat',
+                          color: AppColors.lateAccent,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _CountCard(
+                          value: _count(AttendanceStatus.permission),
+                          label: 'Izin/sakit',
+                          color: AppColors.link,
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '$arrived dari ${adminParticipants.length} peserta',
-                    style: type.headlineMedium?.copyWith(
-                      color: AppColors.white,
-                      fontSize: 28,
+                  const SizedBox(height: 20),
+                  const SectionHeader(title: 'Perlu perhatian'),
+                  const SizedBox(height: 10),
+                  if (attention.isEmpty)
+                    const SurfaceCard(
+                      child: Text('Semua peserta sudah masuk tepat waktu.'),
                     ),
-                  ),
-                  const SizedBox(height: 14),
-                  LinearProgressIndicator(
-                    value: adminParticipants.isEmpty
-                        ? 0
-                        : arrived / adminParticipants.length,
-                    color: AppColors.cyan,
-                    backgroundColor: const Color(0xFF45617E),
-                    borderRadius: const BorderRadius.all(Radius.circular(4)),
-                    semanticsLabel:
-                        '$arrived dari ${adminParticipants.length} peserta tercatat masuk',
-                  ),
+                  for (final item in attention) ...[
+                    _AttentionRow(
+                      participant: item,
+                      onTap: () => _open(context, item),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
                 ],
               ),
             ),
           ),
-          const SizedBox(height: 13),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final stacked =
-                  constraints.maxWidth < 266 ||
-                  MediaQuery.textScalerOf(context).scale(14) > 18;
-              final width = stacked
-                  ? constraints.maxWidth
-                  : (constraints.maxWidth - 16) / 3;
-              return Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  SizedBox(
-                    width: width,
-                    child: _StatusCount(
-                      value: absent,
-                      label: 'Belum masuk',
-                      color: AppColors.muted,
-                      background: AppColors.white,
-                    ),
-                  ),
-                  SizedBox(
-                    width: width,
-                    child: _StatusCount(
-                      value: late,
-                      label: 'Terlambat',
-                      color: AppColors.warning,
-                      background: const Color(0xFFFFF4E7),
-                    ),
-                  ),
-                  SizedBox(
-                    width: width,
-                    child: _StatusCount(
-                      value: excused,
-                      label: 'Izin/sakit',
-                      color: AppColors.info,
-                      background: const Color(0xFFE8F2FF),
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: 28),
-          const SectionTitle(title: 'Peserta'),
-          const SizedBox(height: 10),
-          TextField(
-            onChanged: (value) =>
-                setState(() => _query = value.trim().toLowerCase()),
-            textInputAction: TextInputAction.search,
-            decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.search_rounded),
-              labelText: 'Cari peserta atau instansi',
-            ),
-          ),
-          const SizedBox(height: 14),
-          if (matched.isEmpty)
-            const EmptyState(
-              icon: Icons.search_off_outlined,
-              title: 'Peserta tidak ditemukan',
-              message: 'Coba nama atau instansi lain.',
-            )
-          else
-            ParticipantLedger(
-              participants: matched,
-              onOpen: (item) => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => ParticipantDetailScreen(participant: item),
-                ),
-              ),
-            ),
         ],
       ),
     );
   }
 }
 
-class _StatusCount extends StatelessWidget {
-  const _StatusCount({
+class _CountCard extends StatelessWidget {
+  const _CountCard({
     required this.value,
     required this.label,
-    required this.color,
-    required this.background,
+    this.color = AppColors.ink,
   });
 
   final int value;
   final String label;
   final Color color;
-  final Color background;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: background,
-      borderRadius: BorderRadius.circular(15),
-    ),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 11),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '$value',
-            style: Theme.of(context).textTheme.titleLarge
-                ?.copyWith(color: color),
+  Widget build(BuildContext context) => FloatingCard(
+    radius: 18,
+    padding: const EdgeInsets.all(12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '$value',
+          style: TextStyle(
+            color: color,
+            fontSize: 24,
+            fontWeight: FontWeight.w800,
           ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: TextStyle(
-              color: color,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+        ),
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: AppColors.muted,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _AttentionRow extends StatelessWidget {
+  const _AttentionRow({required this.participant, required this.onTap});
+
+  final AdminParticipant participant;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = toneFor(participant.status);
+    final (fg, bg) = statusToneColors(tone);
+    final detail = switch (participant.status) {
+      AttendanceStatus.empty =>
+        'Belum masuk · ${participant.activity} ${participant.institution}',
+      AttendanceStatus.late =>
+        'Terlambat ${lateMinutes(participant.checkIn)} menit · ${participant.checkIn}',
+      AttendanceStatus.permission =>
+        'Izin/sakit · ${participant.activity} ${participant.institution}',
+      AttendanceStatus.onTime => 'Tepat waktu · ${participant.checkIn}',
+    };
+    final dot = switch (participant.status) {
+      AttendanceStatus.empty => AppColors.faint,
+      AttendanceStatus.late => const Color(0xFFF59E0B),
+      AttendanceStatus.permission => const Color(0xFF3B82F6),
+      AttendanceStatus.onTime => AppColors.success,
+    };
+    return SurfaceCard(
+      radius: 18,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      onTap: onTap,
+      child: Row(
+        children: [
+          InitialsAvatar(
+            name: participant.name,
+            background: bg,
+            foreground: participant.status == AttendanceStatus.empty
+                ? AppColors.ink
+                : fg,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  participant.name,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(
+                  detail,
+                  style: const TextStyle(color: AppColors.muted, fontSize: 13),
+                ),
+              ],
             ),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
           ),
         ],
       ),
-    ),
-  );
+    );
+  }
 }
