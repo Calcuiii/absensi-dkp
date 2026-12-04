@@ -20,6 +20,7 @@ void main() {
       'latitude': -7.328587,
       'longitude': 112.72936,
       'radiusMeters': 75,
+      'maxAccuracyMeters': 20,
     },
     DeviceLocator? locate,
   }) async {
@@ -187,7 +188,7 @@ void main() {
         longitude: longitude,
         accuracy: 8,
         isMocked: mocked,
-        capturedAt: DateTime.utc(2026, 11, 8, 2),
+        capturedAt: DateTime.now(),
       );
 
   testWidgets('Location screen shows inside status from the device fix', (
@@ -215,8 +216,20 @@ void main() {
     );
     await tester.tap(find.byTooltip('Lihat lokasi kantor'));
     await tester.pumpAndSettle();
-    expect(find.text('Kamu di luar area'), findsOneWidget);
+    // Urutan sama dengan server: lokasi palsu dinilai sebelum jarak.
+    expect(find.text('Lokasi palsu terdeteksi'), findsOneWidget);
     expect(find.text('Palsu'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Location screen flags a genuine reading outside the area', (
+    tester,
+  ) async {
+    await show(tester, locate: () async => fixAt(-7.335, 112.72936));
+    await tester.tap(find.byTooltip('Lihat lokasi kantor'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kamu di luar area'), findsOneWidget);
+    expect(find.text('Asli'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

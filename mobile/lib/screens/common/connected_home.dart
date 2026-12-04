@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../services/device_location.dart';
+import '../../services/geofence.dart';
 import '../../services/laravel_gateway.dart';
 import '../admin/admin_login_screen.dart';
 import '../admin/admin_shell.dart';
@@ -10,8 +11,11 @@ import '../participant/connected_dashboard.dart';
 import 'login_screen.dart';
 
 class ConnectedHome extends StatefulWidget {
-  const ConnectedHome({super.key, this.gateway});
+  const ConnectedHome({super.key, this.gateway, this.watchLocation});
   final LaravelGateway? gateway;
+
+  /// Sumber lokasi; bawaan GPS perangkat. Diganti di pengujian.
+  final DeviceFixStream? watchLocation;
 
   @override
   State<ConnectedHome> createState() => _ConnectedHomeState();
@@ -163,8 +167,20 @@ class _ConnectedHomeState extends State<ConnectedHome> {
   }
 
   Future<void> _record(String stage) => _perform(() async {
-    final position = await readDeviceLocation();
+    final area = OfficeArea.fromJson(_office);
+    if (area == null) {
+      throw const ServiceFailure(
+        'Area presensi belum disiapkan oleh pengelola.',
+      );
+    }
+    // Tunggu sampai akurasi GPS memenuhi batas server (maks. 20 detik), lalu
+    // periksa area dengan aturan yang sama seperti server sebelum mengirim.
+    final position = await acquireFix(
+      widget.watchLocation ?? watchDeviceLocation,
+      area,
+    );
     if (mounted) setState(() => _lastFix = position);
+    requireInsideArea(area, position);
     final result = await _gateway.recordAttendance({
       'stage': stage,
       'latitude': position.latitude,
@@ -229,6 +245,7 @@ class _ConnectedHomeState extends State<ConnectedHome> {
       onCheckOut: () => _record('checkOut'),
       onLogout: _logout,
       lastFix: _lastFix,
+      watch: widget.watchLocation,
     );
   }
 }

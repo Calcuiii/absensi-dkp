@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'geofence.dart' show haversineMeters;
 import 'laravel_gateway.dart';
 
 /// Satu pembacaan lokasi perangkat.
@@ -23,16 +24,17 @@ class DeviceFix {
 
   LatLng get point => LatLng(latitude, longitude);
 
-  /// Jarak garis lurus ke [target] dalam meter.
-  double distanceTo(LatLng target) =>
-      const Distance().as(LengthUnit.Meter, point, target);
+  /// Jarak haversine ke [target] dalam meter (rumus yang sama dengan server).
+  double distanceTo(LatLng target) => haversineMeters(point, target);
 }
 
 /// Pembaca lokasi yang bisa diganti di pengujian.
 typedef DeviceLocator = Future<DeviceFix> Function();
 
-/// Memeriksa layanan dan izin lokasi lalu membaca posisi akurasi tinggi.
-Future<DeviceFix> readDeviceLocation() async {
+/// Aliran bacaan lokasi yang bisa diganti di pengujian.
+typedef DeviceFixStream = Stream<DeviceFix> Function();
+
+Future<void> _ensureLocationAccess() async {
   if (!await Geolocator.isLocationServiceEnabled()) {
     throw const ServiceFailure(
       'Aktifkan layanan lokasi perangkat terlebih dahulu.',
@@ -48,19 +50,38 @@ Future<DeviceFix> readDeviceLocation() async {
       'Izinkan akses lokasi melalui pengaturan aplikasi.',
     );
   }
+}
+
+DeviceFix _fromPosition(Position position) => DeviceFix(
+  latitude: position.latitude,
+  longitude: position.longitude,
+  accuracy: position.accuracy,
+  isMocked: position.isMocked,
+  capturedAt: position.timestamp,
+);
+
+/// Memeriksa layanan dan izin lokasi lalu membaca posisi akurasi tinggi sekali.
+Future<DeviceFix> readDeviceLocation() async {
+  await _ensureLocationAccess();
   final position = await Geolocator.getCurrentPosition(
     locationSettings: const LocationSettings(
-      accuracy: LocationAccuracy.high,
+      accuracy: LocationAccuracy.best,
       timeLimit: Duration(seconds: 20),
     ),
   );
-  return DeviceFix(
-    latitude: position.latitude,
-    longitude: position.longitude,
-    accuracy: position.accuracy,
-    isMocked: position.isMocked,
-    capturedAt: position.timestamp,
-  );
+  return _fromPosition(position);
+}
+
+/// Bacaan lokasi terus-menerus (akurasi terbaik, tanpa filter jarak) selama
+/// didengarkan, agar akurasi bisa membaik sebelum presensi.
+Stream<DeviceFix> watchDeviceLocation() async* {
+  await _ensureLocationAccess();
+  yield* Geolocator.getPositionStream(
+    locationSettings: const LocationSettings(
+      accuracy: LocationAccuracy.best,
+      distanceFilter: 0,
+    ),
+  ).map(_fromPosition);
 }
 
 /// Pesan yang ramah untuk galat pembacaan lokasi.

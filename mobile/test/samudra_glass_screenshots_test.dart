@@ -119,6 +119,7 @@ Widget _dashboard({
     'latitude': -7.328587,
     'longitude': 112.72936,
     'radiusMeters': 100,
+    'maxAccuracyMeters': 20,
   },
   records: records,
   historyLoaded: true,
