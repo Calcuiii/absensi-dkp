@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../services/device_location.dart';
+import '../../services/geofence.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/attendance_map_view.dart';
 import '../../widgets/common_widgets.dart';
@@ -16,6 +19,8 @@ class LocationScreen extends StatefulWidget {
     required this.office,
     required this.radiusMeters,
     required this.locate,
+    this.watch,
+    this.maxAccuracyMeters,
     this.officeName = 'Kantor DKP Jatim',
     this.initials,
     this.initialFix,
@@ -23,11 +28,18 @@ class LocationScreen extends StatefulWidget {
     this.actionLabel,
     this.actionIcon = Icons.login_rounded,
     this.onAction,
+    this.now = DateTime.now,
   });
 
   final LatLng? office;
   final double? radiusMeters;
   final DeviceLocator locate;
+
+  /// Bila ada, posisi diperbarui terus selama layar terbuka.
+  final DeviceFixStream? watch;
+
+  /// Batas akurasi GPS dari server.
+  final double? maxAccuracyMeters;
   final String officeName;
   final String? initials;
   final DeviceFix? initialFix;
@@ -38,23 +50,121 @@ class LocationScreen extends StatefulWidget {
   final IconData actionIcon;
   final VoidCallback? onAction;
 
+  /// Jam untuk menilai umur bacaan; bisa diganti di tes.
+  final DateTime Function() now;
+
   @override
   State<LocationScreen> createState() => _LocationScreenState();
 }
 
-class _LocationScreenState extends State<LocationScreen> {
+class _LocationScreenState extends State<LocationScreen>
+    with WidgetsBindingObserver {
   DeviceFix? _fix;
   bool _locating = false;
   String? _error;
+  StreamSubscription<DeviceFix>? _watching;
+
+  /// Membangun ulang tiap detik agar bacaan yang melewati [maxFixAge]
+  /// langsung menonaktifkan tombol walau GPS tidak mengirim bacaan baru.
+  Timer? _ageCheck;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _fix = widget.initialFix;
-    if (widget.office != null && widget.radiusMeters != null) _locate();
+    _ageCheck = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && _fix != null) setState(() {});
+    });
+    if (_area != null) _locate();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _ageCheck?.cancel();
+    _watching?.cancel();
+    super.dispose();
+  }
+
+  /// GPS tidak didengarkan saat aplikasi di latar belakang; bacaan lama
+  /// dibuang dan pemantauan dimulai lagi saat aplikasi kembali.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final watch = widget.watch;
+    if (watch == null || _area == null) return;
+    if (state == AppLifecycleState.paused) {
+      _watching?.cancel();
+      _watching = null;
+      setState(() {
+        _fix = null;
+        _locating = false;
+      });
+    } else if (state == AppLifecycleState.resumed && _watching == null) {
+      _watch(watch);
+    }
+  }
+
+  OfficeArea? get _area {
+    final office = widget.office;
+    final radius = widget.radiusMeters;
+    final accuracy = widget.maxAccuracyMeters;
+    return office == null || radius == null || accuracy == null
+        ? null
+        : OfficeArea(
+            center: office,
+            radiusMeters: radius,
+            maxAccuracyMeters: accuracy,
+          );
+  }
+
+  void _accept(DeviceFix fix) {
+    if (!mounted) return;
+    setState(() {
+      _fix = fix;
+      _error = null;
+    });
+    widget.onFix?.call(fix);
+  }
+
+  void _watch(DeviceFixStream watch) {
+    _watching?.cancel();
+    setState(() {
+      _locating = true;
+      _error = null;
+    });
+    _watching = watch().listen(
+      (fix) {
+        _accept(fix);
+        if (mounted) setState(() => _locating = false);
+      },
+      // Izin dicabut, layanan lokasi mati, atau aliran berhenti: bacaan lama
+      // tidak lagi dipercaya sehingga tombol presensi ikut nonaktif.
+      onError: (Object error) {
+        if (mounted) {
+          setState(() {
+            _fix = null;
+            _error = locationErrorMessage(error);
+            _locating = false;
+          });
+        }
+      },
+      onDone: () {
+        _watching = null;
+        if (mounted) {
+          setState(() {
+            _fix = null;
+            _error ??= 'Pembaruan lokasi berhenti. Ketuk perbarui lokasi.';
+            _locating = false;
+          });
+        }
+      },
+    );
   }
 
   Future<void> _locate() async {
+    final watch = widget.watch;
+    if (watch != null) return _watch(watch);
     if (_locating) return;
     setState(() {
       _locating = true;
@@ -81,10 +191,9 @@ class _LocationScreenState extends State<LocationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final office = widget.office;
-    final radius = widget.radiusMeters;
+    final area = _area;
     final topInset = MediaQuery.paddingOf(context).top;
-    if (office == null || radius == null) {
+    if (area == null) {
       return GlassBackground(
         child: Scaffold(
           backgroundColor: Colors.transparent,
@@ -104,7 +213,8 @@ class _LocationScreenState extends State<LocationScreen> {
                   icon: Icons.location_off_outlined,
                   title: 'Area presensi belum disiapkan',
                   message:
-                      'Titik kantor dan radius belum tersedia dari server. '
+                      'Titik kantor, radius, atau batas akurasi belum '
+                      'tersedia dari server. '
                       'Hubungi pengelola.',
                 ),
               ],
@@ -113,9 +223,11 @@ class _LocationScreenState extends State<LocationScreen> {
         ),
       );
     }
+    final office = area.center;
+    final radius = area.radiusMeters;
     final fix = _fix;
-    final distance = fix?.distanceTo(office);
-    final inside = distance != null && distance <= radius;
+    final check = evaluateGeofence(area, fix, now: widget.now());
+    final distance = check.distance;
     return Scaffold(
       backgroundColor: AppColors.glassMid,
       body: LayoutBuilder(
@@ -130,7 +242,7 @@ class _LocationScreenState extends State<LocationScreen> {
                 officeLocation: office,
                 radiusMeters: radius,
                 userLocation: fix?.point,
-                isUserInside: fix == null || inside,
+                isUserInside: check.state != GeofenceState.outside,
                 userInitials: widget.initials,
                 showRoute: true,
                 fitPadding: EdgeInsets.fromLTRB(
@@ -165,7 +277,7 @@ class _LocationScreenState extends State<LocationScreen> {
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
-                            '${widget.officeName} · radius ${radius.round()} m',
+                            '${widget.officeName} · radius ${formatMeters(radius)} m',
                             maxLines: 1,
                             style: const TextStyle(
                               fontSize: 14,
@@ -191,7 +303,7 @@ class _LocationScreenState extends State<LocationScreen> {
               left: 14,
               right: 14,
               bottom: 26 + MediaQuery.paddingOf(context).bottom,
-              child: _panel(fix, distance, inside),
+              child: _panel(fix, distance, check),
             ),
           ],
         ),
@@ -208,7 +320,8 @@ class _LocationScreenState extends State<LocationScreen> {
     onPressed: () => Navigator.of(context).maybePop(),
   );
 
-  Widget _panel(DeviceFix? fix, double? distance, bool inside) {
+  Widget _panel(DeviceFix? fix, double? distance, GeofenceCheck check) {
+    final maxAccuracy = widget.maxAccuracyMeters!;
     final (icon, fg, bg, title, detail) = _locating && fix == null
         ? (
             Icons.my_location_rounded,
@@ -225,7 +338,32 @@ class _LocationScreenState extends State<LocationScreen> {
             'Lokasi belum terbaca',
             _error ?? 'Ketuk tombol perbarui lokasi di kanan atas.',
           )
-        : inside
+        : check.state == GeofenceState.stale
+        ? (
+            Icons.history_toggle_off_rounded,
+            AppColors.glassWarningText,
+            AppColors.glassWarningBg,
+            'Lokasi sudah usang',
+            'Bacaan GPS lebih dari 60 detik. Ketuk perbarui lokasi.',
+          )
+        : check.state == GeofenceState.mocked
+        ? (
+            Icons.gpp_bad_outlined,
+            AppColors.logout,
+            AppColors.logoutBg,
+            'Lokasi palsu terdeteksi',
+            'Matikan aplikasi lokasi palsu lalu coba lagi.',
+          )
+        : check.state == GeofenceState.waitingAccuracy
+        ? (
+            Icons.gps_not_fixed_rounded,
+            AppColors.glassWarningText,
+            AppColors.glassWarningBg,
+            'Menunggu GPS lebih akurat (±${fix.accuracy.ceil()} m)',
+            'Perlu ±${maxAccuracy.floor()} m atau lebih baik. '
+                'Tetap di area terbuka, posisi terus diperbarui.',
+          )
+        : check.canAttend
         ? (
             Icons.check_rounded,
             AppColors.glassSuccess,
@@ -311,14 +449,14 @@ class _LocationScreenState extends State<LocationScreen> {
               Expanded(
                 child: _metric(
                   'Jarak',
-                  distance == null ? '-' : '${distance.round()} m',
+                  distance == null ? '-' : '${formatMeters(distance)} m',
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: _metric(
                   'Akurasi',
-                  fix == null ? '-' : '±${fix.accuracy.round()} m',
+                  fix == null ? '-' : '±${fix.accuracy.ceil()} m',
                 ),
               ),
               const SizedBox(width: 8),
@@ -347,7 +485,9 @@ class _LocationScreenState extends State<LocationScreen> {
               height: 64,
               background: AppColors.glassTint,
               shadow: false,
-              onPressed: widget.onAction == null ? null : _runAction,
+              onPressed: widget.onAction == null || !check.canAttend
+                  ? null
+                  : _runAction,
             ),
           ],
           const SizedBox(height: 10),

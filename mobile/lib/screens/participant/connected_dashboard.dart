@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../models/models.dart';
 import '../../services/device_location.dart';
+import '../../services/geofence.dart';
 import '../../services/pj_contact.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
@@ -33,6 +34,7 @@ class ConnectedDashboard extends StatefulWidget {
     this.now,
     this.lastFix,
     this.locate,
+    this.watch,
   });
 
   final Map<String, dynamic> access;
@@ -49,6 +51,10 @@ class ConnectedDashboard extends StatefulWidget {
 
   /// Pembaca lokasi untuk layar Lokasi; bawaan memakai GPS perangkat.
   final DeviceLocator? locate;
+
+  /// Aliran lokasi untuk layar Lokasi; bawaan GPS perangkat bila [locate]
+  /// juga kosong.
+  final DeviceFixStream? watch;
 
   @override
   State<ConnectedDashboard> createState() => _ConnectedDashboardState();
@@ -118,6 +124,8 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
     return radius is num ? radius.toDouble() : null;
   }
 
+  OfficeArea? get _area => OfficeArea.fromJson(widget.office);
+
   /// Bacaan lokasi terbaru antara layar Lokasi dan presensi terakhir.
   DeviceFix? get _fix {
     final a = _screenFix, b = widget.lastFix;
@@ -133,10 +141,7 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
     final checkIn = attendanceTime(_today['checkIn']);
     final checkOut = attendanceTime(_today['checkOut']);
     if (checkOut != null) return null;
-    if (widget.busy ||
-        !widget.historyLoaded ||
-        _officePosition == null ||
-        _radius == null) {
+    if (widget.busy || !widget.historyLoaded || _area == null) {
       return null;
     }
     return checkIn == null ? widget.onCheckIn : widget.onCheckOut;
@@ -157,6 +162,10 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
           initials: initialsOf(_name),
           initialFix: _fix,
           locate: widget.locate ?? readDeviceLocation,
+          watch:
+              widget.watch ??
+              (widget.locate == null ? watchDeviceLocation : null),
+          maxAccuracyMeters: _area?.maxAccuracyMeters,
           onFix: (fix) {
             if (mounted) setState(() => _screenFix = fix);
           },
@@ -531,9 +540,8 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
   );
 
   Widget _locationRow() {
-    final office = _officePosition;
-    final radius = _radius;
-    if (office == null || radius == null) {
+    final area = _area;
+    if (area == null) {
       return const GlassCard(
         radius: AppRadius.card,
         padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -569,31 +577,58 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
         ),
       );
     }
+    final radius = area.radiusMeters;
     final fix = _fix;
-    final distance = fix?.distanceTo(office);
-    final inside = distance != null && distance <= radius;
+    final check = evaluateGeofence(area, fix);
+    final distance = check.distance;
+    final where =
+        '${distance == null ? '' : formatMeters(distance)} m dari titik pusat · radius ${formatMeters(radius)} m';
     final (icon, fg, bg, title, detail) = fix == null
         ? (
             Icons.near_me_outlined,
             AppColors.accentEnd,
             AppColors.glassIconBg,
             'Lihat lokasi & area presensi',
-            '$_officeName · radius ${radius.round()} m',
+            '$_officeName · radius ${formatMeters(radius)} m',
           )
-        : inside
+        : check.state == GeofenceState.waitingAccuracy
+        ? (
+            Icons.gps_not_fixed_rounded,
+            AppColors.glassWarningText,
+            AppColors.glassWarningBg,
+            'Menunggu GPS lebih akurat (±${fix.accuracy.ceil()} m)',
+            'Perlu ±${area.maxAccuracyMeters.floor()} m · radius ${formatMeters(radius)} m',
+          )
+        : check.state == GeofenceState.stale
+        ? (
+            Icons.history_toggle_off_rounded,
+            AppColors.glassWarningText,
+            AppColors.glassWarningBg,
+            'Lokasi sudah usang',
+            'Ketuk untuk memperbarui lokasi',
+          )
+        : check.state == GeofenceState.mocked
+        ? (
+            Icons.gpp_bad_outlined,
+            AppColors.logout,
+            AppColors.logoutBg,
+            'Lokasi palsu terdeteksi',
+            where,
+          )
+        : check.canAttend
         ? (
             Icons.check_circle_outline_rounded,
             AppColors.glassSuccess,
             AppColors.glassSuccessBg,
             'Di dalam area kantor',
-            '${distance.round()} m dari titik pusat · radius ${radius.round()} m',
+            where,
           )
         : (
             Icons.error_outline_rounded,
             AppColors.logout,
             AppColors.logoutBg,
             'Di luar area kantor',
-            '${distance!.round()} m dari titik pusat · radius ${radius.round()} m',
+            where,
           );
     return GlassCard(
       radius: AppRadius.card,
