@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/app_theme.dart';
-import '../../widgets/common_widgets.dart';
+import '../../widgets/samudra_widgets.dart';
+
+import 'admin_theme.dart';
 import '../common/login_screen.dart';
 
 class AdminProfileScreen extends StatelessWidget {
@@ -22,7 +23,6 @@ class AdminProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent,
       appBar: AppBar(title: const Text('Profil'), centerTitle: false),
       body: SafeArea(
         child: ListView(
@@ -48,13 +48,18 @@ class AdminProfileScreen extends StatelessWidget {
           width: 88,
           height: 88,
           decoration: BoxDecoration(
-            color: AppColors.paleBlue,
+            color: AdminColors.paleBlue,
             borderRadius: BorderRadius.circular(28),
           ),
-          child: const Icon(
-            Icons.person_outline,
-            color: AppColors.ocean,
-            size: 36,
+          child: Center(
+            child: Text(
+              initialsOf(name),
+              style: const TextStyle(
+                color: AdminColors.ocean,
+                fontSize: 26,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 14),
@@ -62,7 +67,7 @@ class AdminProfileScreen extends StatelessWidget {
           name,
           textAlign: TextAlign.center,
           style: const TextStyle(
-            color: AppColors.navy,
+            color: AdminColors.navy,
             fontSize: 20,
             fontWeight: FontWeight.w800,
           ),
@@ -73,7 +78,7 @@ class AdminProfileScreen extends StatelessWidget {
             email!,
             textAlign: TextAlign.center,
             style: const TextStyle(
-              color: AppColors.muted,
+              color: AdminColors.muted,
               fontSize: 13,
               fontWeight: FontWeight.w500,
             ),
@@ -83,7 +88,7 @@ class AdminProfileScreen extends StatelessWidget {
   }
 
   Widget _buildInformationCard() {
-    return InfoCard(
+    return AdminCard(
       child: Column(
         children: [
           _buildInfoRow(
@@ -120,10 +125,10 @@ class AdminProfileScreen extends StatelessWidget {
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            color: AppColors.paleBlue,
+            color: AdminColors.paleBlue,
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Icon(icon, size: 20, color: AppColors.ocean),
+          child: Icon(icon, size: 20, color: AdminColors.ocean),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -133,7 +138,7 @@ class AdminProfileScreen extends StatelessWidget {
               Text(
                 label,
                 style: const TextStyle(
-                  color: AppColors.muted,
+                  color: AdminColors.muted,
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
                 ),
@@ -142,7 +147,7 @@ class AdminProfileScreen extends StatelessWidget {
               Text(
                 value,
                 style: const TextStyle(
-                  color: AppColors.navy,
+                  color: AdminColors.navy,
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                 ),
@@ -173,13 +178,17 @@ class AdminProfileScreen extends StatelessWidget {
         icon: const Icon(Icons.logout_outlined),
         label: const Text('Keluar / Ganti Akun'),
         style: OutlinedButton.styleFrom(
-          backgroundColor: AppColors.ocean,
-          foregroundColor: AppColors.white,
-          side: const BorderSide(color: AppColors.border),
+          backgroundColor: AdminColors.ocean,
+          foregroundColor: AdminColors.white,
+          side: const BorderSide(color: AdminColors.border),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
-          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          textStyle: const TextStyle(
+            fontFamily: 'Manrope',
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
     );

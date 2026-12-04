@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:si_melayur/models/admin_attendance.dart';
 import 'package:si_melayur/screens/admin/admin_shell.dart';
 import 'package:si_melayur/screens/admin/admin_login_screen.dart';
 import 'package:si_melayur/screens/common/login_screen.dart';
@@ -224,7 +225,7 @@ void main() {
     await _save(tester, '05-profil');
   }, skip: !_enabled);
 
-  testWidgets('Admin ringkasan', (tester) async {
+  Future<void> pumpAdmin(WidgetTester tester) async {
     await _loadFonts(tester);
     await _pumpApp(
       tester,
@@ -234,17 +235,113 @@ void main() {
           'email': 'admin@example.com',
           'role': 'admin',
         },
-        records: [
-          {..._record('2026-12-03', '00:46', null), 'name': 'Peserta Satu'},
-          {..._record('2026-12-03', '01:05', null), 'name': 'Peserta Dua'},
-        ],
-        date: DateTime(2026, 12, 3),
-        historyLoaded: true,
-        busy: false,
-        onRefresh: () async {},
+        source: _PreviewAdmin(),
         onLogout: () {},
       ),
     );
-    await _save(tester, '06-admin-ringkasan');
+  }
+
+  testWidgets('Admin ringkasan', (tester) async {
+    await pumpAdmin(tester);
+    await _save(tester, 'admin-ringkasan');
   }, skip: !_enabled);
+
+  testWidgets('Admin data presensi', (tester) async {
+    await pumpAdmin(tester);
+    await tester.tap(find.byTooltip('Data Presensi'));
+    await tester.pumpAndSettle();
+    await _save(tester, 'admin-data-presensi');
+  }, skip: !_enabled);
+
+  testWidgets('Admin detail peserta', (tester) async {
+    await pumpAdmin(tester);
+    await tester.tap(find.text('Peserta Satu'));
+    await tester.pumpAndSettle();
+    await _save(tester, 'admin-detail-peserta');
+  }, skip: !_enabled);
+
+  testWidgets('Admin profil', (tester) async {
+    await pumpAdmin(tester);
+    await tester.tap(find.byTooltip('Profil'));
+    await tester.pumpAndSettle();
+    await _save(tester, 'admin-profil');
+  }, skip: !_enabled);
+}
+
+/// Data contoh untuk pratinjau admin; bukan data server.
+class _PreviewAdmin implements AdminDataSource {
+  static Map<String, dynamic> _row(
+    String id,
+    String name,
+    String institution,
+    String status, {
+    String? inUtc,
+    String? outUtc,
+  }) => {
+    'id': id,
+    'name': name,
+    'email': 'peserta$id@example.com',
+    'institution': institution,
+    'activity': 'Magang / PKL',
+    'startDate': '2026-10-01',
+    'endDate': '2026-12-31',
+    'checkIn': inUtc == null
+        ? null
+        : {
+            'at': '2026-12-03T$inUtc:00Z',
+            'latitude': -7.328612,
+            'longitude': 112.729402,
+            'accuracy': 8,
+            'distanceMeters': 4.2,
+          },
+    'checkOut': outUtc == null ? null : {'at': '2026-12-03T$outUtc:00Z'},
+    'status': status,
+  };
+
+  final _rows = [
+    _row(
+      '1',
+      'Peserta Satu',
+      'Universitas Contoh',
+      'onTime',
+      inUtc: '00:46',
+      outUtc: '09:02',
+    ),
+    _row('2', 'Peserta Dua', 'Politeknik Contoh', 'late', inUtc: '01:18'),
+    _row('3', 'Peserta Tiga', 'SMK Contoh', 'onTime', inUtc: '00:55'),
+    _row('4', 'Peserta Empat', 'Universitas Contoh', 'notCheckedIn'),
+  ];
+
+  @override
+  Future<AdminRoster> adminRoster(DateTime? date) async =>
+      AdminRoster.fromJson({
+        'date': '2026-12-03',
+        'checkInDeadline': '07:30',
+        'summary': {
+          'total': 4,
+          'checkedIn': 3,
+          'onTime': 2,
+          'late': 1,
+          'notCheckedIn': 1,
+          'permission': 0,
+        },
+        'participants': _rows,
+        'permissionsTracked': false,
+      });
+
+  @override
+  Future<AdminParticipantDetail> adminDetail(String id, DateTime date) async =>
+      AdminParticipantDetail.fromJson({
+        'date': '2026-12-03',
+        'participant': {
+          ..._rows.firstWhere((row) => row['id'] == id),
+          'periodStatus': 'ongoing',
+        },
+        'permissions': <Object>[],
+        'permissionsTracked': false,
+      });
+
+  @override
+  Future<Uri> adminExportLink(DateTime date) async =>
+      Uri.parse('https://example.com/presensi.csv');
 }

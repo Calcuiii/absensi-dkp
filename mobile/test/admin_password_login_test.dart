@@ -40,6 +40,13 @@ class _Backend {
         return login();
       }
       if (path == '/logout') return _json({'loggedOut': true});
+      if (path == '/admin/attendance') {
+        return _json({
+          'date': '2026-12-03',
+          'summary': {'total': 0},
+          'participants': <Object>[],
+        });
+      }
       return _json({'records': []});
     }),
   );
@@ -122,6 +129,8 @@ void main() {
       'device_name': 'SI-MELAYUR Android',
     });
     expect(find.byType(AdminShell), findsOneWidget);
+    expect(backend.requests, ['POST /login/admin', 'GET /admin/attendance']);
+    expect(find.text('Belum ada peserta aktif'), findsOneWidget);
     expect(gateway.hasSession, isTrue);
     expect(tester.takeException(), isNull);
   });

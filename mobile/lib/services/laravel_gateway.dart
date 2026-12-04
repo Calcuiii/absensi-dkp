@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 
+import '../models/admin_attendance.dart';
+
 class AttendanceConfig {
   static const apiUrl = String.fromEnvironment('ATTENDANCE_API_URL');
   static const googleClientId = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
@@ -38,7 +40,7 @@ class ServiceFailure implements Exception {
   String toString() => message;
 }
 
-class LaravelGateway {
+class LaravelGateway implements AdminDataSource {
   LaravelGateway({http.Client? client, Uri? endpoint, this.googleLogin})
     : _client = client ?? http.Client(),
       _endpoint = endpoint ?? AttendanceConfig.endpoint;
@@ -135,6 +137,49 @@ class LaravelGateway {
   Future<Map<String, dynamic>> recordAttendance(Map<String, dynamic> data) =>
       _request('POST', '/attendance', data: data);
 
+  @override
+  Future<AdminRoster> adminRoster(DateTime? date) async => AdminRoster.fromJson(
+    await _request(
+      'GET',
+      '/admin/attendance',
+      query: date == null ? null : {'date': apiDate(date)},
+    ),
+  );
+
+  @override
+  Future<AdminParticipantDetail> adminDetail(String id, DateTime date) async {
+    if (!RegExp(r'^\d+$').hasMatch(id)) {
+      throw const ServiceFailure('Peserta tidak ditemukan.');
+    }
+    return AdminParticipantDetail.fromJson(
+      await _request(
+        'GET',
+        '/admin/attendance/$id',
+        query: {'date': apiDate(date)},
+      ),
+    );
+  }
+
+  /// Tautan CSV bertanda tangan dari server (berlaku singkat), dibuka di peramban.
+  @override
+  Future<Uri> adminExportLink(DateTime date) async {
+    final result = await _request(
+      'POST',
+      '/admin/attendance/export',
+      query: {'date': apiDate(date)},
+    );
+    final url = result['url'];
+    final uri = url is String ? Uri.tryParse(url) : null;
+    final endpoint = _endpoint;
+    if (uri == null ||
+        endpoint == null ||
+        uri.scheme != endpoint.scheme ||
+        uri.host != endpoint.host) {
+      throw const ServiceFailure('Tautan unduhan dari server tidak valid.');
+    }
+    return uri;
+  }
+
   /// Ada token sesi Laravel di memori.
   bool get hasSession => _sessionToken != null;
 
@@ -153,6 +198,7 @@ class LaravelGateway {
     String method,
     String path, {
     Map<String, dynamic>? data,
+    Map<String, String>? query,
     bool public = false,
     Map<int, String> statusMessages = const {},
   }) async {
@@ -167,7 +213,10 @@ class LaravelGateway {
 
     final basePath = endpoint.path.replaceFirst(RegExp(r'/+$'), '');
     final request =
-        http.Request(method, endpoint.replace(path: '$basePath$path'))
+        http.Request(
+            method,
+            endpoint.replace(path: '$basePath$path', queryParameters: query),
+          )
           ..followRedirects = false
           ..headers['Accept'] = 'application/json';
     if (!public) request.headers['Authorization'] = 'Bearer $token';
