@@ -22,7 +22,6 @@ class _ConnectedHomeState extends State<ConnectedHome> {
   Map<String, dynamic>? _access;
   Map<String, dynamic>? _office;
   List<Map<String, dynamic>> _records = [];
-  DateTime? _attendanceDate;
   bool _historyLoaded = false;
   DeviceFix? _lastFix;
   bool _busy = false;
@@ -45,7 +44,6 @@ class _ConnectedHomeState extends State<ConnectedHome> {
     _access = null;
     _office = null;
     _records = [];
-    _attendanceDate = null;
     _historyLoaded = false;
     _lastFix = null;
   }
@@ -80,14 +78,12 @@ class _ConnectedHomeState extends State<ConnectedHome> {
     if (!mounted) return;
     final records = result['records'];
     final office = result['office'];
-    final date = result['date'];
     if (records is! List ||
         records.any((record) => record is! Map<String, dynamic>)) {
       throw const ServiceFailure('Riwayat dari server tidak valid.');
     }
     setState(() {
       _records = records.cast<Map<String, dynamic>>();
-      _attendanceDate = date is String ? DateTime.tryParse(date) : null;
       _office = office is Map<String, dynamic> ? office : null;
       _historyLoaded = true;
       if (result['limited'] == true) {
@@ -129,7 +125,8 @@ class _ConnectedHomeState extends State<ConnectedHome> {
     }
     if (!mounted) return;
     setState(() => _access = result);
-    await _refresh();
+    // Layar admin memuat datanya sendiri dari endpoint monitoring.
+    if (!isAdmin) await _refresh();
   });
 
   void _openDoor(bool admin) {
@@ -154,6 +151,16 @@ class _ConnectedHomeState extends State<ConnectedHome> {
       }
     }
   });
+
+  /// Sesi admin berakhir atau aksesnya dicabut saat memuat data monitoring.
+  void _adminSessionEnded(String message) {
+    if (!mounted || _access == null) return;
+    setState(() {
+      _clearAccount();
+      _adminDoor = true;
+      _error = message;
+    });
+  }
 
   Future<void> _record(String stage) => _perform(() async {
     final position = await readDeviceLocation();
@@ -202,14 +209,11 @@ class _ConnectedHomeState extends State<ConnectedHome> {
     if (_access!['role'] == 'admin') {
       return AdminShell(
         access: _access!,
-        records: _records,
-        date: _attendanceDate,
-        historyLoaded: _historyLoaded,
+        source: _gateway,
         busy: _busy,
         error: _error,
-        notice: _notice,
-        onRefresh: () => _perform(_refresh),
         onLogout: _logout,
+        onSessionEnded: _adminSessionEnded,
       );
     }
     return ConnectedDashboard(

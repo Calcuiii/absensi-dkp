@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:si_melayur/models/admin_attendance.dart';
 import 'package:si_melayur/screens/admin/admin_login_screen.dart';
 import 'package:si_melayur/screens/admin/admin_shell.dart';
 import 'package:si_melayur/screens/common/connected_home.dart';
@@ -29,6 +30,30 @@ class LoginGateway extends LaravelGateway {
 
   @override
   Future<Map<String, dynamic>> loadAttendance() async => attendance;
+
+  Map<String, dynamic> roster = {
+    'date': '2026-12-03',
+    'summary': <String, dynamic>{},
+    'participants': <Object>[],
+  };
+  int adminCalls = 0;
+
+  @override
+  Future<AdminRoster> adminRoster(DateTime? date) async {
+    adminCalls++;
+    return AdminRoster.fromJson(roster);
+  }
+
+  @override
+  Future<AdminParticipantDetail> adminDetail(String id, DateTime date) async =>
+      AdminParticipantDetail.fromJson({
+        'date': '2026-12-03',
+        'participant': {
+          ...(roster['participants'] as List).first as Map<String, dynamic>,
+          'periodStatus': 'ongoing',
+        },
+        'permissions': <Object>[],
+      });
 }
 
 Future<void> _tapText(WidgetTester tester, String text) async {
@@ -191,13 +216,21 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final gateway = LoginGateway()
-      ..attendance = {
+      ..roster = {
         'date': '2026-12-03',
-        'records': [
+        'checkInDeadline': '07:30',
+        'summary': {'total': 1, 'checkedIn': 1, 'onTime': 1},
+        'participants': [
           {
+            'id': '7',
             'name': 'Peserta dari API',
+            'email': 'peserta@example.com',
+            'activity': 'Magang / PKL',
+            'startDate': '2026-12-01',
+            'endDate': '2026-12-31',
             'checkIn': {'at': '2026-12-03T00:32:00Z'},
             'checkOut': {'at': '2026-12-03T08:31:00Z'},
+            'status': 'onTime',
           },
         ],
       };
@@ -217,14 +250,15 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(find.text('Ringkasan Monitoring'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsOneWidget);
     expect(find.text('Peserta dari API'), findsOneWidget);
     await tester.tap(find.byTooltip('Data Presensi'));
     await tester.pumpAndSettle();
     expect(find.text('Masuk 07.32'), findsOneWidget);
-    expect(find.text('Pulang 15.31'), findsOneWidget);
+    expect(find.text('Keluar 15.31'), findsOneWidget);
     await tester.tap(find.text('Peserta dari API'));
     await tester.pumpAndSettle();
-    expect(find.text('Detail Presensi'), findsOneWidget);
+    expect(find.text('Detail Peserta'), findsOneWidget);
     expect(find.text('07.32'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
