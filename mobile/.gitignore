@@ -54,3 +54,4 @@ android/app/google-services.json
 firebase-config.json
 android/build/
 .vscode/
+attendance-config.local.json

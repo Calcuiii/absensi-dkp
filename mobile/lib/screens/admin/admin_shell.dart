@@ -1,62 +1,228 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-import '../../widgets/common_widgets.dart';
+import '../../models/admin_attendance.dart';
+import '../../services/laravel_gateway.dart' show ServiceFailure;
 import 'admin_profile_screen.dart';
+import 'admin_theme.dart';
+import 'admin_widgets.dart';
 import 'attendance_data_screen.dart';
 import 'dashboard_screen.dart';
+import 'participant_detail_screen.dart';
+
+/// Membuka tautan unduhan di aplikasi luar (peramban). Dapat diganti saat tes.
+typedef LinkOpener = Future<bool> Function(Uri uri);
+
+Future<bool> _openExternally(Uri uri) =>
+    launchUrl(uri, mode: LaunchMode.externalApplication);
 
 class AdminShell extends StatefulWidget {
-  const AdminShell({super.key, this.onLogout, this.connected = false});
+  const AdminShell({
+    super.key,
+    required this.access,
+    required this.source,
+    required this.onLogout,
+    this.onSessionEnded,
+    this.busy = false,
+    this.error,
+    this.openLink = _openExternally,
+  });
 
-  /// Dipanggil saat admin menekan Keluar (mode tersambung).
-  final VoidCallback? onLogout;
+  final Map<String, dynamic> access;
+  final AdminDataSource source;
+  final VoidCallback onLogout;
 
-  /// true bila dibuka setelah login Firebase. Layar Ringkasan/Data Presensi
-  /// belum tersambung ke server, jadi diberi penanda data contoh.
-  final bool connected;
+  /// Sesi berakhir atau akses admin dicabut: kembali ke layar masuk.
+  final ValueChanged<String>? onSessionEnded;
+  final bool busy;
+  final String? error;
+  final LinkOpener openLink;
 
   @override
   State<AdminShell> createState() => _AdminShellState();
 }
 
 class _AdminShellState extends State<AdminShell> {
-  int _currentIndex = 0;
+  int _index = 0;
+  RosterView _today = const RosterView(loading: true);
 
-  late final List<Widget> _pages;
+  /// Tanggal pilihan di Data Presensi; null berarti hari ini.
+  DateTime? _pickedDate;
+  RosterView _picked = const RosterView();
+  bool _exporting = false;
 
   @override
   void initState() {
     super.initState();
+    _loadToday();
+  }
 
-    _pages = [
-      const AdminDashboardScreen(),
-      const AttendanceDataScreen(),
-      AdminProfileScreen(onLogout: widget.onLogout),
-    ];
+  String _failure(Object error) {
+    if (error is ServiceFailure) {
+      if (error.sessionEnded) widget.onSessionEnded?.call(error.message);
+      return error.message;
+    }
+    return 'Data presensi belum dapat dimuat. Coba kembali.';
+  }
+
+  Future<void> _loadToday() async {
+    setState(() => _today = RosterView(roster: _today.roster, loading: true));
+    try {
+      final roster = await widget.source.adminRoster(null);
+      if (mounted) setState(() => _today = RosterView(roster: roster));
+    } catch (error) {
+      final message = _failure(error);
+      if (mounted) {
+        setState(
+          () => _today = RosterView(roster: _today.roster, error: message),
+        );
+      }
+    }
+  }
+
+  Future<void> _loadPicked(DateTime date) async {
+    setState(() {
+      _pickedDate = date;
+      _picked = const RosterView(loading: true);
+    });
+    try {
+      final roster = await widget.source.adminRoster(date);
+      if (mounted && _pickedDate == date) {
+        setState(() => _picked = RosterView(roster: roster));
+      }
+    } catch (error) {
+      final message = _failure(error);
+      if (mounted && _pickedDate == date) {
+        setState(() => _picked = RosterView(error: message));
+      }
+    }
+  }
+
+  bool _isToday(DateTime date) {
+    final today = _today.roster?.date ?? DateUtils.dateOnly(DateTime.now());
+    return DateUtils.isSameDay(date, today);
+  }
+
+  RosterView get _dataView => _pickedDate == null ? _today : _picked;
+
+  DateTime get _dataDate =>
+      _pickedDate ?? _today.roster?.date ?? DateUtils.dateOnly(DateTime.now());
+
+  Future<void> _refreshData() =>
+      _pickedDate == null ? _loadToday() : _loadPicked(_pickedDate!);
+
+  Future<void> _pickDate() async {
+    final today = _today.roster?.date ?? DateUtils.dateOnly(DateTime.now());
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _dataDate,
+      firstDate: DateTime(2020),
+      lastDate: today,
+      helpText: 'Pilih tanggal presensi',
+      cancelText: 'Batal',
+      confirmText: 'Pilih',
+    );
+    if (picked == null || !mounted) return;
+    if (_isToday(picked)) {
+      setState(() => _pickedDate = null);
+      await _loadToday();
+    } else {
+      await _loadPicked(picked);
+    }
+  }
+
+  Future<void> _export() async {
+    if (_exporting) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _exporting = true);
+    try {
+      final uri = await widget.source.adminExportLink(_dataDate);
+      final opened = await widget.openLink(uri);
+      if (!opened) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Peramban untuk mengunduh tidak dapat dibuka.'),
+          ),
+        );
+      }
+    } catch (error) {
+      final message = _failure(error);
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  void _openDetail(AdminParticipantRow row, DateTime date) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ParticipantDetailScreen(
+          row: row,
+          date: date,
+          source: widget.source,
+          onSessionEnded: (message) {
+            Navigator.of(context).popUntil((route) => route.isFirst);
+            widget.onSessionEnded?.call(message);
+          },
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Column(
-        children: [
-          if (widget.connected) const _SampleDataBanner(),
-          Expanded(child: IndexedStack(index: _currentIndex, children: _pages)),
-        ],
-      ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: BottomNav(
-          currentIndex: _currentIndex,
-          onTap: (index) {
-            if (_currentIndex == index) {
-              return;
-            }
-
-            setState(() {
-              _currentIndex = index;
-            });
-          },
+    final message = widget.error;
+    return Theme(
+      data: adminTheme,
+      child: Scaffold(
+        body: Column(
+          children: [
+            Expanded(
+              child: IndexedStack(
+                index: _index,
+                children: [
+                  AdminDashboardScreen(
+                    view: _today,
+                    onRefresh: _loadToday,
+                    onOpenDetail: _openDetail,
+                  ),
+                  AttendanceDataScreen(
+                    view: _dataView,
+                    date: _dataDate,
+                    exporting: _exporting,
+                    onPickDate: _pickDate,
+                    onRefresh: _refreshData,
+                    onExport: _export,
+                    onOpenDetail: _openDetail,
+                  ),
+                  AdminProfileScreen(
+                    name:
+                        '${widget.access['name'] ?? widget.access['email'] ?? 'Admin / PJ'}',
+                    email: widget.access['email'] as String?,
+                    busy: widget.busy,
+                    onLogout: widget.onLogout,
+                  ),
+                ],
+              ),
+            ),
+            if (message != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                child: Semantics(
+                  liveRegion: true,
+                  child: AdminCard(
+                    child: Text(
+                      message,
+                      style: const TextStyle(color: AdminColors.danger),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: _index,
+          onDestinationSelected: (index) => setState(() => _index = index),
           destinations: const [
             NavigationDestination(
               icon: Icon(Icons.dashboard_outlined),
@@ -74,33 +240,6 @@ class _AdminShellState extends State<AdminShell> {
               label: 'Profil',
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Penanda sementara: tampilan admin tersambung masih memakai data contoh
-/// sampai layar dihubungkan ke fungsi server (getAdminSummary, dst.).
-class _SampleDataBanner extends StatelessWidget {
-  const _SampleDataBanner();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Material(
-      color: Color(0xFFFFE6A6),
-      child: SafeArea(
-        bottom: false,
-        child: SizedBox(
-          width: double.infinity,
-          child: Padding(
-            padding: EdgeInsets.all(6),
-            child: Text(
-              'DATA CONTOH • BELUM TERSAMBUNG KE SERVER',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 11, color: Colors.black87),
-            ),
-          ),
         ),
       ),
     );
