@@ -243,7 +243,7 @@ class _LocationScreenState extends State<LocationScreen>
                 radiusMeters: radius,
                 userLocation: fix?.point,
                 isUserInside: check.state != GeofenceState.outside,
-                userInitials: widget.initials,
+                // Tanpa inisial: penanda kecil agar lingkaran 2 m tetap terlihat.
                 showRoute: true,
                 fitPadding: EdgeInsets.fromLTRB(
                   40,
