@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
 
@@ -236,8 +239,11 @@ class RoundIconButton extends StatelessWidget {
   }
 }
 
-/// Tombol pil presensi: kapsul kaca dengan tombol bulat bergradasi di kiri.
-class PillButton extends StatelessWidget {
+/// Tombol pil presensi bergaya geser-untuk-konfirmasi: bulatan bergradasi di
+/// kiri diseret ke kanan sampai ujung baru [onPressed] dipanggil. Ketukan biasa
+/// hanya menggoyang bulatan sebagai petunjuk. Pembaca layar tetap bisa
+/// mengaktifkannya lewat aksi ketuk aksesibilitas.
+class PillButton extends StatefulWidget {
   const PillButton({
     super.key,
     required this.label,
@@ -255,71 +261,237 @@ class PillButton extends StatelessWidget {
   final Color background;
   final bool shadow;
 
+  /// Porsi lintasan yang harus ditempuh agar presensi terkirim.
+  static const confirmThreshold = 0.85;
+
+  @override
+  State<PillButton> createState() => _PillButtonState();
+}
+
+class _PillButtonState extends State<PillButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _slide = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 260),
+  );
+  double _travel = 0;
+  bool _dragging = false;
+
+  /// Sudah dikonfirmasi; bulatan menempel di kanan sampai aksi selesai.
+  bool _confirmed = false;
+  bool _sawBusy = false;
+  Timer? _settle;
+
+  bool get _enabled => widget.onPressed != null;
+
+  @override
+  void didUpdateWidget(PillButton old) {
+    super.didUpdateWidget(old);
+    if (!_confirmed) {
+      if (!_enabled && _slide.value > 0) _reset();
+      return;
+    }
+    // Aksi presensi menonaktifkan tombol selama diproses; begitu aktif lagi
+    // (berhasil atau gagal), bulatan kembali ke kiri.
+    if (!_enabled) {
+      _sawBusy = true;
+    } else if (_sawBusy) {
+      _reset();
+    }
+  }
+
+  @override
+  void dispose() {
+    _settle?.cancel();
+    _slide.dispose();
+    super.dispose();
+  }
+
+  void _reset() {
+    _settle?.cancel();
+    _confirmed = false;
+    _sawBusy = false;
+    _slide.animateTo(0, curve: Curves.easeOutCubic);
+  }
+
+  void _confirm() {
+    final action = widget.onPressed;
+    if (action == null || _confirmed) return;
+    HapticFeedback.lightImpact();
+    setState(() => _confirmed = true);
+    _slide.animateTo(1, duration: const Duration(milliseconds: 120));
+    action();
+    // Aksi yang tidak pernah menonaktifkan tombol tetap dikembalikan.
+    _settle = Timer(const Duration(milliseconds: 900), () {
+      if (mounted && _confirmed && !_sawBusy && _enabled) setState(_reset);
+    });
+  }
+
+  Future<void> _hint() async {
+    if (!_enabled || _confirmed || _travel <= 0) return;
+    final nudge = 18 / _travel;
+    await _slide.animateTo(nudge, duration: const Duration(milliseconds: 140));
+    if (mounted && !_dragging && !_confirmed) {
+      await _slide.animateTo(
+        0,
+        curve: Curves.elasticOut,
+        duration: const Duration(milliseconds: 420),
+      );
+    }
+  }
+
+  void _onDragUpdate(DragUpdateDetails details) {
+    if (!_enabled || _confirmed || _travel <= 0) return;
+    _dragging = true;
+    _slide.value = (_slide.value + details.delta.dx / _travel).clamp(0.0, 1.0);
+  }
+
+  void _onDragEnd(DragEndDetails details) {
+    if (!_dragging) return;
+    _dragging = false;
+    if (_slide.value >= PillButton.confirmThreshold) {
+      _confirm();
+    } else {
+      _slide.animateTo(0, curve: Curves.easeOutCubic);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final enabled = onPressed != null;
-    final knob = height - 16;
+    final enabled = _enabled;
+    final knob = widget.height - 16;
     return Semantics(
       button: true,
       enabled: enabled,
-      label: label,
+      label: 'Geser untuk ${widget.label.toLowerCase()}',
+      onTap: enabled ? _confirm : null,
       excludeSemantics: true,
       child: Container(
-        height: height,
+        height: widget.height,
         decoration: BoxDecoration(
-          color: background,
+          color: widget.background,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(color: AppColors.white),
-          boxShadow: shadow ? AppGradients.floatShadow : null,
+          boxShadow: widget.shadow ? AppGradients.floatShadow : null,
         ),
-        child: Material(
-          type: MaterialType.transparency,
-          shape: const StadiumBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onPressed,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 7),
-              child: Row(
-                children: [
-                  Container(
-                    width: knob,
-                    height: knob,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: enabled ? AppGradients.accent : null,
-                      color: enabled ? null : AppColors.glassFaint,
-                      boxShadow: enabled ? AppGradients.accentShadow : null,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            _travel = (constraints.maxWidth - 14 - knob).clamp(
+              0.0,
+              double.infinity,
+            );
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _hint,
+              onHorizontalDragUpdate: _onDragUpdate,
+              onHorizontalDragEnd: _onDragEnd,
+              onHorizontalDragCancel: () {
+                if (_dragging) {
+                  _dragging = false;
+                  _slide.animateTo(0, curve: Curves.easeOutCubic);
+                }
+              },
+              child: AnimatedBuilder(
+                animation: _slide,
+                builder: (context, _) {
+                  final offset = _slide.value * _travel;
+                  return ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: Stack(
+                      alignment: Alignment.centerLeft,
+                      children: [
+                        // Jejak bergradasi di belakang bulatan.
+                        Positioned(
+                          left: 7,
+                          top: 7,
+                          bottom: 7,
+                          width: knob + offset,
+                          child: Opacity(
+                            opacity: enabled ? 0.28 : 0,
+                            child: const DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: AppGradients.accent,
+                                borderRadius: BorderRadius.all(
+                                  Radius.circular(999),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Positioned.fill(
+                          left: knob + 14,
+                          child: Opacity(
+                            opacity: (1 - _slide.value * 1.6).clamp(0.0, 1.0),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    widget.label,
+                                    textAlign: TextAlign.center,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700,
+                                      color: enabled
+                                          ? AppColors.ink
+                                          : AppColors.muted,
+                                    ),
+                                  ),
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 14),
+                                  child: Icon(
+                                    Icons.keyboard_double_arrow_right_rounded,
+                                    color: enabled
+                                        ? AppColors.glassChevron
+                                        : AppColors.glassFaint,
+                                    size: 22,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          left: 7 + offset,
+                          child: Container(
+                            width: knob,
+                            height: knob,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: enabled || _confirmed
+                                  ? AppGradients.accent
+                                  : null,
+                              color: enabled || _confirmed
+                                  ? null
+                                  : AppColors.glassFaint,
+                              boxShadow: enabled
+                                  ? AppGradients.accentShadow
+                                  : null,
+                            ),
+                            child: _confirmed
+                                ? const Padding(
+                                    padding: EdgeInsets.all(15),
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.5,
+                                      color: AppColors.white,
+                                    ),
+                                  )
+                                : Icon(
+                                    widget.icon,
+                                    color: AppColors.white,
+                                    size: 22,
+                                  ),
+                          ),
+                        ),
+                      ],
                     ),
-                    child: Icon(icon, color: AppColors.white, size: 22),
-                  ),
-                  Expanded(
-                    child: Text(
-                      label,
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: enabled ? AppColors.ink : AppColors.muted,
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(right: 14),
-                    child: Icon(
-                      Icons.keyboard_double_arrow_right_rounded,
-                      color: enabled
-                          ? AppColors.glassChevron
-                          : AppColors.glassFaint,
-                      size: 22,
-                    ),
-                  ),
-                ],
+                  );
+                },
               ),
-            ),
-          ),
+            );
+          },
         ),
       ),
     );

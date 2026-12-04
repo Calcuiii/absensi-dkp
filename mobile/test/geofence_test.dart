@@ -205,7 +205,11 @@ void main() {
     expect(find.text('Kamu di dalam area'), findsOneWidget);
     expect(find.text('1,2 m'), findsOneWidget);
     expect(button().onPressed, isNotNull);
+    // Ketukan saja tidak mengirim; harus digeser sampai ujung.
     await tester.tap(find.byType(PillButton));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(actions, 0);
+    await tester.drag(find.byType(PillButton), const Offset(600, 0));
     await tester.pump(const Duration(milliseconds: 400));
     expect(actions, 1);
   });
@@ -239,7 +243,7 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      await tester.tap(target.first);
+      await tester.drag(find.byType(PillButton).first, const Offset(600, 0));
       await tester.pumpAndSettle();
     }
 
