@@ -6,6 +6,13 @@ import 'package:latlong2/latlong.dart';
 
 import '../theme/app_theme.dart';
 
+/// Zoom terdekat saat kamera menyesuaikan area. Pada zoom 20 di Surabaya,
+/// 1 piksel ≈ 0,15 m sehingga lingkaran 2 m bergaris tengah ±27 piksel.
+const areaFitMaxZoom = 20.0;
+
+/// Ubin OSM tersedia sampai zoom 19; di atasnya ubin diperbesar.
+const _tileNativeMaxZoom = 19;
+
 class AttendanceMapView extends StatefulWidget {
   const AttendanceMapView({
     super.key,
@@ -68,7 +75,7 @@ class _AttendanceMapViewState extends State<AttendanceMapView> {
           ?user,
         ]),
         padding: padding,
-        maxZoom: 18,
+        maxZoom: areaFitMaxZoom,
       );
     }
     if (user != null && !widget.isUserInside) {
@@ -106,7 +113,7 @@ class _AttendanceMapViewState extends State<AttendanceMapView> {
                   initialCenter: user ?? officeLocation,
                   initialZoom: 16.5,
                   minZoom: 11,
-                  maxZoom: 19,
+                  maxZoom: 21,
                   initialCameraFit: _cameraFit(officeLocation, user),
                   interactionOptions: const InteractionOptions(
                     flags:
@@ -120,7 +127,8 @@ class _AttendanceMapViewState extends State<AttendanceMapView> {
                     urlTemplate:
                         'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                     userAgentPackageName: 'id.go.jatimprov.dkp.simelayur',
-                    maxNativeZoom: 19,
+                    maxNativeZoom: _tileNativeMaxZoom,
+                    maxZoom: 21,
                     errorTileCallback: (tile, error, stack) {
                       if (mounted && !_tileFailed) {
                         setState(() => _tileFailed = true);
@@ -153,13 +161,28 @@ class _AttendanceMapViewState extends State<AttendanceMapView> {
                     ),
                   MarkerLayer(
                     markers: [
+                      // Titik pusat tepat di koordinat kantor; lencana kantor
+                      // berdiri di atasnya agar lingkaran kecil tidak tertutup.
                       Marker(
                         point: officeLocation,
-                        width: 48,
+                        width: 36,
                         height: 48,
+                        alignment: Alignment.topCenter,
                         child: _MapMarker(
                           icon: Icons.apartment_rounded,
                           label: officeName,
+                        ),
+                      ),
+                      Marker(
+                        point: officeLocation,
+                        width: 8,
+                        height: 8,
+                        child: const DecoratedBox(
+                          key: ValueKey('office-center'),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: AppColors.accentEnd,
+                          ),
                         ),
                       ),
                       if (user != null && widget.userCaption != null)
@@ -195,8 +218,8 @@ class _AttendanceMapViewState extends State<AttendanceMapView> {
                       if (user != null)
                         Marker(
                           point: user,
-                          width: 64,
-                          height: 64,
+                          width: widget.userInitials == null ? 36 : 64,
+                          height: widget.userInitials == null ? 36 : 64,
                           child: _UserDot(
                             inside: isUserInside,
                             initials: widget.userInitials,
@@ -239,7 +262,8 @@ class _AttendanceMapViewState extends State<AttendanceMapView> {
   }
 }
 
-/// Penanda kantor: lingkaran putih dengan ikon gedung biru.
+/// Penanda kantor: lencana putih berikon gedung dengan tangkai yang ujungnya
+/// tepat di titik pusat.
 class _MapMarker extends StatelessWidget {
   const _MapMarker({required this.icon, required this.label});
 
@@ -247,24 +271,32 @@ class _MapMarker extends StatelessWidget {
   final String label;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
-      shape: BoxShape.circle,
-      color: AppColors.white,
-      boxShadow: [
-        BoxShadow(
-          color: Color(0x4D1E46AA),
-          blurRadius: 20,
-          offset: Offset(0, 8),
+  Widget build(BuildContext context) => Column(
+    children: [
+      DecoratedBox(
+        decoration: const BoxDecoration(
+          shape: BoxShape.circle,
+          color: AppColors.white,
+          boxShadow: [
+            BoxShadow(
+              color: Color(0x4D1E46AA),
+              blurRadius: 12,
+              offset: Offset(0, 4),
+            ),
+          ],
         ),
-      ],
-    ),
-    child: Icon(
-      icon,
-      color: AppColors.accentEnd,
-      size: 24,
-      semanticLabel: label,
-    ),
+        child: SizedBox.square(
+          dimension: 36,
+          child: Icon(
+            icon,
+            color: AppColors.accentEnd,
+            size: 20,
+            semanticLabel: label,
+          ),
+        ),
+      ),
+      Container(width: 2, height: 12, color: AppColors.accentEnd),
+    ],
   );
 }
 
@@ -280,7 +312,8 @@ class _UserDot extends StatelessWidget {
     final colors = inside
         ? const [Color(0xFF6E9BF0), AppColors.accentEnd]
         : const [Color(0xFFF07B6E), AppColors.danger];
-    final size = initials == null ? 30.0 : 46.0;
+    // Titik polos dibuat kecil agar tidak menutupi lingkaran radius 2 m.
+    final size = initials == null ? 18.0 : 46.0;
     return Semantics(
       label: 'Posisi perangkat',
       child: DecoratedBox(
@@ -300,7 +333,10 @@ class _UserDot extends StatelessWidget {
                 end: const Alignment(.77, .64),
                 colors: colors,
               ),
-              border: Border.all(color: AppColors.white, width: 3),
+              border: Border.all(
+                color: AppColors.white,
+                width: initials == null ? 2 : 3,
+              ),
             ),
             child: initials == null
                 ? null
