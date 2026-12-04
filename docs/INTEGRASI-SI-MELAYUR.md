@@ -1,5 +1,7 @@
 # Integrasi API SI-MELAYUR (KP-DKP)
 
+> Dokumen ini menjelaskan integrasi Firebase sebelumnya. Branch presensi Laravel memakai API /api/mobile langsung dari Flutter.
+
 ## Pembaruan beranda tersambung
 
 Pengguna telah menyelesaikan login Google interaktif dan memberikan tangkapan layar beranda dengan nama peserta dari API. Ini mengonfirmasi alur Google Sign-In native menuju Auth emulator, Functions emulator dan Laravel lokal; pengujian Firebase Auth cloud/deployment belum termasuk.

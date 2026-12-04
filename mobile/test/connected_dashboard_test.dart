@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:si_melayur/screens/participant/connected_dashboard.dart';
+import 'package:si_melayur/services/device_location.dart';
 import 'package:si_melayur/theme/app_theme.dart';
 
 void main() {
@@ -13,7 +14,15 @@ void main() {
     WidgetTester tester, {
     List<Map<String, dynamic>> records = const [],
     bool loaded = true,
+    String role = 'participant',
     VoidCallback? onCheckIn,
+    Map<String, dynamic>? office = const {
+      'latitude': -7.328587,
+      'longitude': 112.72936,
+      'radiusMeters': 75,
+      'maxAccuracyMeters': 20,
+    },
+    DeviceLocator? locate,
   }) async {
     tester.view.resetPhysicalSize();
     tester.view.physicalSize = const Size(390, 844);
@@ -54,11 +63,13 @@ void main() {
         home: RepaintBoundary(
           key: const ValueKey('preview'),
           child: ConnectedDashboard(
-            access: const {
+            access: {
               'name': 'Peserta Terverifikasi',
               'email': 'uji@example.com',
-              'role': 'participant',
+              'role': role,
             },
+            office: office,
+            locate: locate,
             records: records,
             historyLoaded: loaded,
             busy: false,
@@ -78,8 +89,9 @@ void main() {
     'Mobile dashboard uses the account and server data with no overflow',
     (tester) async {
       await show(tester);
-      expect(find.text('Peserta Terverifikasi'), findsOneWidget);
-      expect(find.text('--:--'), findsNWidgets(2));
+      expect(find.text('Halo, Peserta!\nSiap presensi?'), findsOneWidget);
+      expect(find.text('--.--'), findsNWidgets(2));
+      expect(find.text('Lihat lokasi & area presensi'), findsOneWidget);
       expect(find.text('Andi Pratama'), findsNothing);
       expect(tester.takeException(), isNull);
       if (const bool.fromEnvironment('SAVE_DASHBOARD_PREVIEW')) {
@@ -114,7 +126,7 @@ void main() {
       );
       expect(find.text('07.28'), findsOneWidget);
       await tester.scrollUntilVisible(
-        find.text('Presensi Keluar'),
+        find.text('Presensi Pulang'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
@@ -127,11 +139,12 @@ void main() {
     'Profile and history show the same verified account without fake records',
     (tester) async {
       await show(tester);
-      await tester.tap(find.text('Riwayat'));
+      await tester.tap(find.byTooltip('Riwayat'));
       await tester.pumpAndSettle();
       expect(find.text('Belum ada catatan presensi'), findsOneWidget);
-      await tester.tap(find.text('Profil'));
+      await tester.tap(find.byTooltip('Profil'));
       await tester.pumpAndSettle();
+      expect(find.text('Peserta Terverifikasi'), findsOneWidget);
       expect(find.text('uji@example.com'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
@@ -141,10 +154,135 @@ void main() {
     'Failed history load does not claim an empty successful history',
     (tester) async {
       await show(tester, loaded: false);
-      await tester.tap(find.text('Riwayat'));
+      await tester.tap(find.byTooltip('Riwayat'));
       await tester.pumpAndSettle();
       expect(find.text('Riwayat belum dimuat'), findsOneWidget);
       expect(find.text('Belum ada catatan presensi'), findsNothing);
     },
   );
+
+  testWidgets(
+    'Admin sees the participant name and recorded time from the API',
+    (tester) async {
+      await show(
+        tester,
+        role: 'admin',
+        records: [
+          {
+            'name': 'Peserta dari Server',
+            'date': '2026-11-08',
+            'checkIn': {'at': '2026-11-08T00:45:00Z'},
+          },
+        ],
+      );
+      await tester.tap(find.byTooltip('Data Presensi'));
+      await tester.pumpAndSettle();
+      expect(find.text('Peserta dari Server'), findsOneWidget);
+      expect(find.text('Masuk 07.45'), findsOneWidget);
+    },
+  );
+
+  DeviceFix fixAt(double latitude, double longitude, {bool mocked = false}) =>
+      DeviceFix(
+        latitude: latitude,
+        longitude: longitude,
+        accuracy: 8,
+        isMocked: mocked,
+        capturedAt: DateTime.now(),
+      );
+
+  testWidgets('Location screen shows inside status from the device fix', (
+    tester,
+  ) async {
+    await show(tester, locate: () async => fixAt(-7.3286, 112.72936));
+    await tester.tap(find.byTooltip('Lihat lokasi kantor'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kantor DKP Jatim · radius 75 m'), findsOneWidget);
+    expect(find.text('Kamu di dalam area'), findsOneWidget);
+    expect(find.text('±8 m'), findsOneWidget);
+    expect(find.text('Asli'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byTooltip('Kembali ke beranda'));
+    await tester.pumpAndSettle();
+    expect(find.text('Di dalam area kantor'), findsOneWidget);
+  });
+
+  testWidgets('Location screen flags outside area and mocked location', (
+    tester,
+  ) async {
+    await show(
+      tester,
+      locate: () async => fixAt(-7.335, 112.72936, mocked: true),
+    );
+    await tester.tap(find.byTooltip('Lihat lokasi kantor'));
+    await tester.pumpAndSettle();
+    // Urutan sama dengan server: lokasi palsu dinilai sebelum jarak.
+    expect(find.text('Lokasi palsu terdeteksi'), findsOneWidget);
+    expect(find.text('Palsu'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Location screen flags a genuine reading outside the area', (
+    tester,
+  ) async {
+    await show(tester, locate: () async => fixAt(-7.335, 112.72936));
+    await tester.tap(find.byTooltip('Lihat lokasi kantor'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kamu di luar area'), findsOneWidget);
+    expect(find.text('Asli'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Location failure shows a dash instead of invented values', (
+    tester,
+  ) async {
+    await show(
+      tester,
+      locate: () async => throw Exception('GPS tidak tersedia'),
+    );
+    await tester.tap(find.byTooltip('Lihat lokasi kantor'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lokasi belum terbaca'), findsOneWidget);
+    expect(find.text('-'), findsNWidgets(3));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Missing office area keeps attendance disabled', (tester) async {
+    var calls = 0;
+    await show(tester, office: null, onCheckIn: () => calls++);
+    expect(find.text('Area presensi belum disiapkan'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Presensi Masuk'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Presensi Masuk'));
+    await tester.pump();
+    expect(calls, 0);
+  });
+
+  testWidgets('History filter hides records without a check-in', (
+    tester,
+  ) async {
+    await show(
+      tester,
+      records: [
+        {
+          'date': '2026-11-06',
+          'checkIn': {'at': '2026-11-06T00:40:00Z'},
+          'checkOut': {'at': '2026-11-06T09:05:00Z'},
+        },
+        {'date': '2026-11-05'},
+      ],
+    );
+    await tester.tap(find.byTooltip('Riwayat'));
+    await tester.pumpAndSettle();
+    expect(find.text('Masuk 07.40 · Pulang 16.05'), findsOneWidget);
+    expect(find.text('Lengkap'), findsOneWidget);
+    expect(find.text('Belum'), findsOneWidget);
+    await tester.tap(find.text('Hadir'));
+    await tester.pumpAndSettle();
+    expect(find.text('Belum'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }

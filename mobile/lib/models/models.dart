@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart';
+
 enum UserRole { participant, admin }
 
 enum AttendanceStatus { onTime, late, empty, permission }
@@ -35,6 +37,9 @@ class Participant {
   final String placement;
   final String status;
 
+  /// Nomor WhatsApp PJ (format internasional tanpa +), kosong jika belum ada.
+  final String supervisorPhone;
+
   const Participant({
     required this.name,
     required this.email,
@@ -45,6 +50,7 @@ class Participant {
     required this.endDate,
     required this.placement,
     required this.status,
+    this.supervisorPhone = '',
   });
 }
 
@@ -206,4 +212,12 @@ class AttachmentData {
     required this.path,
     required this.source,
   });
+}
+
+String? attendanceTime(Object? sample) {
+  if (sample is! Map || sample['at'] is! String) return null;
+  final stamp = DateTime.tryParse(sample['at'] as String);
+  if (stamp == null) return null;
+  return DateFormat('HH.mm')
+      .format(stamp.toUtc().add(const Duration(hours: 7)));
 }

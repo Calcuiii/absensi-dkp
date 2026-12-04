@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'glass_widgets.dart';
 
 // ============================================================
 // PAGE SHELL
@@ -33,7 +34,19 @@ class PageShell extends StatelessWidget {
               ),
               actions: actions,
             ),
-      body: SafeArea(child: child),
+      body: SafeArea(
+        top: title == null,
+        child: ColoredBox(
+          color: AppColors.background,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: child,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -56,11 +69,7 @@ class AppLogo extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF0C2340),
-            Color(0xFF1A5FA8),
-            Color(0xFF168C91),
-          ],
+          colors: [Color(0xFF0C2340), Color(0xFF1A5FA8), Color(0xFF168C91)],
           stops: [0.0, 0.55, 1.0],
         ),
         borderRadius: BorderRadius.circular(size * 0.28),
@@ -87,11 +96,7 @@ class AppLogo extends StatelessWidget {
               ),
             ),
           ),
-          Icon(
-            Icons.sailing,
-            color: Colors.white,
-            size: size * 0.48,
-          ),
+          Icon(Icons.sailing, color: Colors.white, size: size * 0.48),
         ],
       ),
     );
@@ -127,12 +132,14 @@ class StatusPill extends StatelessWidget {
         children: [
           Icon(icon, size: 15, color: color),
           const SizedBox(width: 6),
-          Text(
-            text,
-            style: TextStyle(
-              color: color,
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
+          Flexible(
+            child: Text(
+              text,
+              style: TextStyle(
+                color: color,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
@@ -157,23 +164,7 @@ class InfoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: padding,
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border, width: 0.7),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.navy.withValues(alpha: 0.035),
-            blurRadius: 18,
-            offset: const Offset(0, 7),
-          ),
-        ],
-      ),
-      child: child,
-    );
+    return GlassCard(padding: padding, child: child);
   }
 }
 
@@ -199,13 +190,9 @@ class SectionTitle extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Expanded(
-          child: Text(
-            title,
-            style: const TextStyle(
-              color: AppColors.navy,
-              fontSize: 16,
-              fontWeight: FontWeight.w900,
-            ),
+          child: Semantics(
+            header: true,
+            child: Text(title, style: Theme.of(context).textTheme.titleMedium),
           ),
         ),
         if (action != null)
@@ -316,23 +303,15 @@ class EmptyState extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 28, 20, 28),
       child: Column(
         children: [
-          Container(
-            width: 58,
-            height: 58,
-            decoration: BoxDecoration(
-              color: AppColors.paleBlue,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Icon(icon, color: AppColors.ocean, size: 28),
-          ),
+          IconBadge(icon: icon, size: 58),
           const SizedBox(height: 14),
           Text(
             title,
             textAlign: TextAlign.center,
             style: const TextStyle(
-              color: AppColors.navy,
-              fontSize: 15,
-              fontWeight: FontWeight.w900,
+              color: AppColors.ink,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
             ),
           ),
           const SizedBox(height: 6),
@@ -407,6 +386,7 @@ class LoadingState extends StatelessWidget {
 // BOTTOM NAVIGATION
 // ============================================================
 
+/// Navigasi bawah bersama; tampil sebagai kapsul melayang Samudra Glass.
 class BottomNav extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
@@ -420,13 +400,18 @@ class BottomNav extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    return NavigationBar(
-      selectedIndex: currentIndex,
-      onDestinationSelected: onTap,
-      destinations: destinations,
-    );
-  }
+  Widget build(BuildContext context) => FloatingNavBar(
+    currentIndex: currentIndex,
+    onTap: onTap,
+    items: [
+      for (final item in destinations)
+        FloatingNavItem(
+          icon: item.icon,
+          selectedIcon: item.selectedIcon,
+          label: item.label,
+        ),
+    ],
+  );
 }
 
 // ============================================================
@@ -445,8 +430,7 @@ class DemoNote extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.paleBlue,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(8),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -458,7 +442,7 @@ class DemoNote extends StatelessWidget {
               text,
               style: const TextStyle(
                 color: AppColors.muted,
-                fontSize: 11,
+                fontSize: 13,
                 height: 1.5,
               ),
             ),

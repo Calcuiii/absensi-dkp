@@ -1,5 +1,7 @@
 # Penyatuan Flutter dan Firebase
 
+> Catatan arsitektur sebelumnya. Untuk branch presensi Laravel, ikuti [README aplikasi](../README.md) dan panduan mobile di proyek KP-DKP.
+
 Pembaruan 8 November 2026: kontrak API KP-DKP telah diberikan dan adapter lokal telah diperbarui. Untuk format respons, penanganan error, konfigurasi emulator, dan batas integrasi terbaru, gunakan [INTEGRASI-SI-MELAYUR.md](INTEGRASI-SI-MELAYUR.md). Bagian kontrak usulan di dokumen ini merupakan rancangan awal.
 
 Arsitektur aktif: Flutter/Dart, Firebase Authentication, Cloud Firestore, Cloud Functions, Geolocator, dan API SI-MELAYUR. Website Laravel SI-MELAYUR berada di proyek KP-DKP yang terpisah dan tetap menyediakan API peserta.
@@ -8,7 +10,7 @@ Arsitektur aktif: Flutter/Dart, Firebase Authentication, Cloud Firestore, Cloud 
 
 Branch `backend` awal berisi server Laravel dengan Sanctum dan database relasional. Implementasi itu merupakan backend presensi lama, berbeda dari website SI-MELAYUR pada proyek KP-DKP. Branch `mobile-karina` menyediakan prototipe UI Flutter yang kemudian disatukan ke `mobile/`.
 
-Pada 13 November 2026, backend Laravel presensi lama beserta frontend Vite, dependensi, konfigurasi dan tesnya dibersihkan dari root repository atas permintaan pemilik proyek. Backend aktif tetap berada di `functions/`. Website KP-DKP dan konfigurasi API peserta tidak termasuk pembersihan ini. Riwayat Git menyimpan implementasi lama; arsip pemulihan lokal berada di `.local-backups/laravel-cleanup-2026-11-13/` dan tidak boleh diunggah karena memuat konfigurasi lokal.
+Pada 13 November 2026, backend Laravel presensi lama beserta frontend Vite, dependensi, konfigurasi dan tesnya dibersihkan dari root repository atas permintaan pemilik proyek. Backend aktif tetap berada di `functions/`. Website KP-DKP dan konfigurasi API peserta tidak termasuk pembersihan ini. Riwayat Git menyimpan implementasi lama; arsip pemulihan lokal sekarang berada di luar repository, di `../arsip/backup-repo/.local-backups/laravel-cleanup-2026-11-13/`, dan tidak boleh diunggah karena memuat konfigurasi lokal.
 
 ## Arsitektur yang disatukan
 
@@ -37,7 +39,7 @@ Firebase tidak berarti semua keputusan boleh dibuat di ponsel. Cloud Functions d
 ## Penyatuan kode
 
 - UI dari commit Karina `d632efb` disalin ke `mobile/lib/`, bukan digabung di root yang berisi PHP. Kerangka Android lokal dipertahankan, termasuk `MainActivity.kt` yang tidak ada di commit Karina.
-- Kerangka Flutter lokal sebelum penyatuan dicadangkan ke `.local-backups/mobile-before-unification/`; folder ini diabaikan Git.
+- Kerangka Flutter lokal sebelum penyatuan dicadangkan ke `.local-backups/mobile-before-unification/`; cadangan ini sekarang berada di luar repository, di `../arsip/backup-repo/.local-backups/mobile-before-unification/`, dan tidak boleh diunggah.
 - Mode demo mempertahankan halaman Karina dengan penanda data contoh. Mode Firebase memakai halaman inti tersambung, tema yang sama, dan tidak mengimpor data contoh untuk data bisnis.
 - Tombol keluar peserta/admin demo kini kembali ke login. Semua kondisi lokasi demo bisa dipilih. Koreksi demo memvalidasi jam dan membawa nama peserta terpilih.
 - Font memakai font perangkat agar demo tidak memerlukan unduhan font saat dibuka.

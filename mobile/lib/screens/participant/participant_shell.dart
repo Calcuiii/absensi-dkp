@@ -22,11 +22,14 @@ class _ParticipantShellState extends State<ParticipantShell> {
   void initState() {
     super.initState();
 
-    _pages = const [
-      HomeScreen(),
-      HistoryScreen(),
-      PermissionScreen(),
-      ProfileScreen(),
+    _pages = [
+      HomeScreen(
+        onOpenProfile: () => _onNavigationTap(3),
+        onOpenHistory: () => _onNavigationTap(1),
+      ),
+      const HistoryScreen(),
+      const PermissionScreen(),
+      const ProfileScreen(),
     ];
   }
 
@@ -50,7 +53,7 @@ class _ParticipantShellState extends State<ParticipantShell> {
           destinations: const [
             NavigationDestination(
               icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home),
+              selectedIcon: Icon(Icons.home_rounded),
               label: 'Beranda',
             ),
             NavigationDestination(

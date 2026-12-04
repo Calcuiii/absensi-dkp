@@ -1,0 +1,251 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../../services/device_location.dart';
+import '../../services/geofence.dart';
+import '../../services/laravel_gateway.dart';
+import '../admin/admin_login_screen.dart';
+import '../admin/admin_shell.dart';
+import '../participant/connected_dashboard.dart';
+import 'login_screen.dart';
+
+class ConnectedHome extends StatefulWidget {
+  const ConnectedHome({super.key, this.gateway, this.watchLocation});
+  final LaravelGateway? gateway;
+
+  /// Sumber lokasi; bawaan GPS perangkat. Diganti di pengujian.
+  final DeviceFixStream? watchLocation;
+
+  @override
+  State<ConnectedHome> createState() => _ConnectedHomeState();
+}
+
+class _ConnectedHomeState extends State<ConnectedHome> {
+  late final _gateway = widget.gateway ?? LaravelGateway();
+  Map<String, dynamic>? _access;
+  Map<String, dynamic>? _office;
+  List<Map<String, dynamic>> _records = [];
+  bool _historyLoaded = false;
+  DeviceFix? _lastFix;
+  bool _busy = false;
+  String? _error;
+  String? _notice;
+
+  /// Pintu masuk yang sedang dibuka: peserta (default) atau Akses Administrator.
+  bool _adminDoor = false;
+
+  /// Akun admin mencoba masuk lewat pintu peserta: tampilkan tautan ke pintu admin.
+  bool _adminHint = false;
+
+  @override
+  void dispose() {
+    _gateway.close();
+    super.dispose();
+  }
+
+  void _clearAccount() {
+    _access = null;
+    _office = null;
+    _records = [];
+    _historyLoaded = false;
+    _lastFix = null;
+  }
+
+  Future<void> _perform(Future<void> Function() action) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+      _notice = null;
+    });
+    try {
+      await action();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        if (error is ServiceFailure && error.sessionEnded) _clearAccount();
+        _error = switch (error) {
+          ServiceFailure failure => failure.message,
+          TimeoutException() =>
+            'Lokasi belum ditemukan. Coba dari area terbuka.',
+          _ => 'Proses belum berhasil. Silakan coba kembali.',
+        };
+      });
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _refresh() async {
+    final result = await _gateway.loadAttendance();
+    if (!mounted) return;
+    final records = result['records'];
+    final office = result['office'];
+    if (records is! List ||
+        records.any((record) => record is! Map<String, dynamic>)) {
+      throw const ServiceFailure('Riwayat dari server tidak valid.');
+    }
+    setState(() {
+      _records = records.cast<Map<String, dynamic>>();
+      _office = office is Map<String, dynamic> ? office : null;
+      _historyLoaded = true;
+      if (result['limited'] == true) {
+        _notice = 'Menampilkan maksimal 200 catatan hari ini.';
+      }
+    });
+  }
+
+  Future<void> _login() => _signInThrough(_gateway.signIn);
+
+  Future<void> _loginWithPassword(String email, String password) =>
+      _signInThrough(() => _gateway.loginWithPassword(email, password));
+
+  Future<void> _signInThrough(
+    Future<Map<String, dynamic>> Function() signIn,
+  ) => _perform(() async {
+    final adminDoor = _adminDoor;
+    setState(() => _adminHint = false);
+    final result = await signIn();
+    // Peran ditentukan server. Pintu yang salah: sesi dibatalkan dan token
+    // dibuang sebelum tampilan apa pun dibuka.
+    final isAdmin = result['role'] == 'admin';
+    if (adminDoor != isAdmin) {
+      try {
+        await _gateway.signOut();
+      } catch (_) {
+        // Token lokal tetap dihapus oleh signOut walau server tidak terjangkau.
+      }
+      if (!mounted) return;
+      if (adminDoor) {
+        throw const ServiceFailure(
+          'Akun ini tidak terdaftar sebagai PJ/admin.',
+        );
+      }
+      setState(() => _adminHint = true);
+      throw const ServiceFailure(
+        'Akun ini akun PJ/admin. Silakan masuk lewat Akses Administrator.',
+      );
+    }
+    if (!mounted) return;
+    setState(() => _access = result);
+    // Layar admin memuat datanya sendiri dari endpoint monitoring.
+    if (!isAdmin) await _refresh();
+  });
+
+  void _openDoor(bool admin) {
+    if (_busy) return;
+    setState(() {
+      _adminDoor = admin;
+      _adminHint = false;
+      _error = null;
+    });
+  }
+
+  Future<void> _logout() => _perform(() async {
+    try {
+      await _gateway.signOut();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _clearAccount();
+          _adminDoor = false;
+          _adminHint = false;
+        });
+      }
+    }
+  });
+
+  /// Sesi admin berakhir atau aksesnya dicabut saat memuat data monitoring.
+  void _adminSessionEnded(String message) {
+    if (!mounted || _access == null) return;
+    setState(() {
+      _clearAccount();
+      _adminDoor = true;
+      _error = message;
+    });
+  }
+
+  Future<void> _record(String stage) => _perform(() async {
+    final area = OfficeArea.fromJson(_office);
+    if (area == null) {
+      throw const ServiceFailure(
+        'Area presensi belum disiapkan oleh pengelola.',
+      );
+    }
+    // Tunggu sampai akurasi GPS memenuhi batas server (maks. 20 detik), lalu
+    // periksa area dengan aturan yang sama seperti server sebelum mengirim.
+    final position = await acquireFix(
+      widget.watchLocation ?? watchDeviceLocation,
+      area,
+    );
+    if (mounted) setState(() => _lastFix = position);
+    requireInsideArea(area, position);
+    final result = await _gateway.recordAttendance({
+      'stage': stage,
+      'latitude': position.latitude,
+      'longitude': position.longitude,
+      'accuracy': position.accuracy,
+      'isMocked': position.isMocked,
+      'capturedAt': position.capturedAt.millisecondsSinceEpoch,
+    });
+    if (!mounted) return;
+    setState(() {
+      _records = [
+        result,
+        ..._records.where((record) => record['date'] != result['date']),
+      ];
+      _notice = result['duplicate'] == true
+          ? 'Presensi sudah tercatat sebelumnya.'
+          : 'Presensi berhasil dicatat oleh server.';
+    });
+    await _refresh();
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (_access == null) {
+      if (_adminDoor) {
+        return AdminLoginScreen(
+          onSignIn: _login,
+          onPasswordSignIn: _loginWithPassword,
+          onBack: () => _openDoor(false),
+          busy: _busy,
+          error: _error,
+        );
+      }
+      return LoginScreen(
+        onSignIn: _login,
+        busy: _busy,
+        error: _error,
+        onOpenAdmin: () => _openDoor(true),
+        adminHint: _adminHint,
+      );
+    }
+    if (_access!['role'] == 'admin') {
+      return AdminShell(
+        access: _access!,
+        source: _gateway,
+        busy: _busy,
+        error: _error,
+        onLogout: _logout,
+        onSessionEnded: _adminSessionEnded,
+      );
+    }
+    return ConnectedDashboard(
+      access: _access!,
+      records: _records,
+      office: _office,
+      historyLoaded: _historyLoaded,
+      busy: _busy,
+      error: _error,
+      notice: _notice,
+      onRefresh: () => _perform(_refresh),
+      onCheckIn: () => _record('checkIn'),
+      onCheckOut: () => _record('checkOut'),
+      onLogout: _logout,
+      lastFix: _lastFix,
+      watch: widget.watchLocation,
+    );
+  }
+}

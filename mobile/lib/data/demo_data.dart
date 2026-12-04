@@ -85,3 +85,32 @@ const adminParticipants = [
     status: AttendanceStatus.empty,
   ),
 ];
+
+/// Tanggal mulai dan selesai periode contoh (untuk progres periode).
+final participantStart = DateTime(2026, 10, 15);
+final participantEnd = DateTime(2026, 12, 15);
+
+/// Rekap bulan berjalan untuk Beranda (data contoh).
+class MonthlyRecap {
+  const MonthlyRecap({
+    required this.workDays,
+    required this.onTime,
+    required this.late,
+    required this.excused,
+  });
+
+  final int workDays;
+  final int onTime;
+  final int late;
+  final int excused;
+
+  int get present => onTime + late;
+  double get attendanceRate => workDays == 0 ? 0 : present / workDays;
+}
+
+const monthlyRecap = MonthlyRecap(
+  workDays: 20,
+  onTime: 16,
+  late: 2,
+  excused: 1,
+);

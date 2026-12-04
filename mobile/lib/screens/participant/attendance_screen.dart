@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../models/models.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/attendance_map_view.dart';
+import '../../widgets/samudra_widgets.dart';
 
 class AttendanceScreen extends StatefulWidget {
   const AttendanceScreen({super.key, this.stage = AttendanceType.checkIn});
@@ -37,7 +39,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   String get _attendanceLabel {
     return widget.stage == AttendanceType.checkIn
         ? 'Presensi Masuk'
-        : 'Presensi Keluar';
+        : 'Presensi Pulang';
   }
 
   bool get _canConfirm {
@@ -61,8 +63,6 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
   void _confirmAttendance() {
     if (!_canConfirm) return;
-
-    final isCheckIn = widget.stage == AttendanceType.checkIn;
 
     showDialog<void>(
       context: context,
@@ -102,7 +102,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               const SizedBox(height: 8),
               Text(
                 '$_attendanceLabel pada '
-                '${isCheckIn ? '07.28' : '15.32'} WIB telah dicatat.',
+                '${DateFormat('HH.mm').format(nowWib())} WIB telah dicatat.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: AppColors.muted, height: 1.5),
               ),
@@ -124,33 +124,282 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     );
   }
 
+  // Koordinat Kantor DKP Provinsi Jawa Timur (Jl. Ahmad Yani No. 152 B, Surabaya)
+  static const _office = LatLng(-7.328587, 112.729360);
+  static const _radius = 100.0;
+
+  // Titik simulasi posisi pengguna berdasarkan state pengujian.
+  LatLng get _userPos => _state == LocationCheckState.outsideArea
+      ? const LatLng(-7.338000, 112.739000)
+      : const LatLng(-7.328500, 112.729300);
+
+  bool get _hasPosition =>
+      _state != LocationCheckState.checking &&
+      _state != LocationCheckState.permissionDenied &&
+      _state != LocationCheckState.serviceDisabled;
+
+  int get _distance =>
+      const Distance().as(LengthUnit.Meter, _office, _userPos).round();
+
   @override
   Widget build(BuildContext context) {
     final isCheckIn = widget.stage == AttendanceType.checkIn;
-
+    final media = MediaQuery.of(context);
+    final mapHeight = (media.size.height * .5).clamp(240.0, 470.0);
     return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Column(
-          children: [
-            _buildHeader(isCheckIn),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildLocationCard(),
-                    const SizedBox(height: 18),
-                    _buildLocationStatus(),
-                    const SizedBox(height: 18),
-                    _buildAttendanceInfo(isCheckIn),
-                    const SizedBox(height: 24),
-                    _buildConfirmButton(),
-                    const SizedBox(height: 12),
-                    _buildDemoSelector(),
-                  ],
+      backgroundColor: AppColors.white,
+      body: Stack(
+        children: [
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: mapHeight,
+            child: _buildMap(mapHeight),
+          ),
+          Positioned(
+            top: media.padding.top + 20,
+            left: 16,
+            right: 16,
+            child: Row(
+              children: [
+                const HeaderBackButton(light: true),
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.white,
+                    borderRadius: BorderRadius.circular(999),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x260A2647),
+                        blurRadius: 12,
+                        offset: Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Text(
+                    'Radius ${_radius.round()} m',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
+              ],
+            ),
+          ),
+          Positioned(
+            top: mapHeight - 28,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: _buildPanel(isCheckIn),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMap(double height) {
+    final inside = _state != LocationCheckState.outsideArea;
+    return AttendanceMapView(
+      officeLocation: _office,
+      userLocation: _hasPosition ? _userPos : null,
+      radiusMeters: _radius,
+      isUserInside: inside,
+      officeName: 'DKP Provinsi Jawa Timur',
+      height: height,
+      borderRadius: 0,
+      showCaption: false,
+      userCaption: _hasPosition ? 'Kamu · $_distance m dari kantor' : null,
+    );
+  }
+
+  Widget _buildPanel(bool isCheckIn) {
+    final showMessage =
+        _state != LocationCheckState.valid &&
+        _state != LocationCheckState.checking;
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.fieldBorder,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      CapsLabel(
+                        isCheckIn ? 'Presensi masuk' : 'Presensi pulang',
+                      ),
+                      const SizedBox(height: 2),
+                      Semantics(
+                        header: true,
+                        child: const Text(
+                          'DKP Jawa Timur',
+                          style: TextStyle(
+                            fontSize: 26,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -.5,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Text(
+                  DateFormat('HH.mm').format(nowWib()),
+                  style: const TextStyle(
+                    color: AppColors.navy,
+                    fontSize: 34,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -1,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            ..._checks(),
+            if (showMessage) ...[
+              const SizedBox(height: 14),
+              _buildLocationStatus(),
+            ],
+            const SizedBox(height: 20),
+            _buildConfirmButton(),
+            const SizedBox(height: 12),
+            const Text(
+              'Peta © OpenStreetMap contributors',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.muted, fontSize: 12),
+            ),
+            const SizedBox(height: 16),
+            _buildDemoSelector(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Tiga cek lokasi: di dalam area, lokasi asli, akurasi.
+  List<Widget> _checks() {
+    _Check area;
+    _Check genuine;
+    _Check accuracy;
+    switch (_state) {
+      case LocationCheckState.checking:
+        area = genuine = accuracy = _Check.pending;
+      case LocationCheckState.permissionDenied:
+      case LocationCheckState.serviceDisabled:
+        area = genuine = accuracy = _Check.failed;
+      case LocationCheckState.outsideArea:
+        area = _Check.failed;
+        genuine = accuracy = _Check.passed;
+      case LocationCheckState.inaccurate:
+        area = genuine = _Check.passed;
+        accuracy = _Check.failed;
+      case LocationCheckState.mockLocation:
+        area = accuracy = _Check.passed;
+        genuine = _Check.failed;
+      case LocationCheckState.valid:
+      case LocationCheckState.noInternet:
+      case LocationCheckState.alreadyRecorded:
+        area = genuine = accuracy = _Check.passed;
+    }
+    final inaccurate = _state == LocationCheckState.inaccurate;
+    final rows = [
+      _CheckRow(
+        state: area,
+        label: area == _Check.failed
+            ? 'Di luar area kantor'
+            : 'Di dalam area kantor',
+        value: _hasPosition ? '$_distance m' : '–',
+      ),
+      _CheckRow(
+        state: genuine,
+        label: genuine == _Check.failed
+            ? 'Terindikasi lokasi palsu'
+            : 'Lokasi asli, bukan palsu',
+        value: 'GPS',
+      ),
+      _CheckRow(
+        state: accuracy,
+        label: inaccurate ? 'Akurasi sinyal lemah' : 'Akurasi sinyal baik',
+        value: !_hasPosition
+            ? '–'
+            : inaccurate
+            ? '± 48 m'
+            : '± 8 m',
+      ),
+    ];
+    return [
+      for (final (index, row) in rows.indexed) ...[
+        if (index > 0) const SizedBox(height: 10),
+        row,
+      ],
+    ];
+  }
+
+  Widget _buildLocationStatus() {
+    final data = _locationStatusData();
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: data.background,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(data.icon, color: data.color, size: 22),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    data.title,
+                    style: TextStyle(
+                      color: data.color,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    data.description,
+                    style: const TextStyle(
+                      color: AppColors.ink,
+                      fontSize: 13,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -159,203 +408,46 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
     );
   }
 
-  Widget _buildHeader(bool isCheckIn) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [AppColors.navy, AppColors.ocean],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
-      ),
-      child: Row(
-        children: [
-          IconButton(
-            onPressed: () => Navigator.of(context).pop(),
-            style: IconButton.styleFrom(
-              backgroundColor: Colors.white.withValues(alpha: 0.12),
-            ),
-            icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  isCheckIn ? 'Presensi Masuk' : 'Presensi Keluar',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 21,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Pastikan berada di area DKP Jawa Timur',
-                  style: TextStyle(color: Colors.white70, fontSize: 13),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildLocationCard() {
-    // Koordinat Kantor DKP Provinsi Jawa Timur (Jl. Ahmad Yani No. 152 B, Surabaya)
-    const officeLocation = LatLng(-7.328587, 112.729360);
-
-    // Titik simulasi posisi pengguna berdasarkan state pengujian
-    final userPos = switch (_state) {
-      LocationCheckState.outsideArea =>
-        const LatLng(-7.338000, 112.739000), // Di luar radius
-      _ => const LatLng(-7.328500, 112.729300), // Berada di dalam radius kantor
-    };
-
-    final isInside = _state != LocationCheckState.outsideArea;
-
-    return AttendanceMapView(
-      officeLocation: officeLocation,
-      userLocation: userPos,
-      radiusMeters: 100.0,
-      isUserInside: isInside,
-      officeName: 'DKP Provinsi Jawa Timur',
-      height: 220,
-    );
-  }
-
-  Widget _buildLocationStatus() {
-    final data = _locationStatusData();
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: data.background,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: data.color.withValues(alpha: 0.16)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: data.color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(data.icon, color: data.color),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  data.title,
-                  style: const TextStyle(
-                    color: AppColors.navy,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  data.description,
-                  style: const TextStyle(
-                    color: AppColors.muted,
-                    fontSize: 13,
-                    height: 1.4,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (_state == LocationCheckState.valid)
-            const Icon(
-              Icons.check_circle_rounded,
-              color: AppColors.success,
-              size: 22,
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAttendanceInfo(bool isCheckIn) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Detail presensi',
-            style: TextStyle(
-              color: AppColors.navy,
-              fontSize: 16,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          const SizedBox(height: 16),
-          _InfoRow(
-            icon: Icons.location_city_rounded,
-            label: 'Lokasi',
-            value: 'DKP Provinsi Jawa Timur',
-          ),
-          const SizedBox(height: 12),
-          _InfoRow(
-            icon: Icons.calendar_today_rounded,
-            label: 'Tanggal',
-            value: '26 Oktober 2026',
-          ),
-          const SizedBox(height: 12),
-          _InfoRow(
-            icon: Icons.schedule_rounded,
-            label: 'Jadwal',
-            value: isCheckIn ? '07.30 WIB' : '15.30 WIB',
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildConfirmButton() {
     final enabled = _canConfirm;
-
+    final label = enabled
+        ? 'Konfirmasi $_attendanceLabel'
+        : _state == LocationCheckState.checking
+        ? 'Memeriksa lokasi...'
+        : 'Presensi belum dapat dilakukan';
     return SizedBox(
-      width: double.infinity,
-      height: 54,
-      child: ElevatedButton.icon(
+      height: 60,
+      child: ElevatedButton(
         onPressed: enabled ? _confirmAttendance : null,
-        icon: Icon(
-          enabled
-              ? Icons.check_circle_outline_rounded
-              : Icons.location_searching_rounded,
+        style: ElevatedButton.styleFrom(
+          padding: const EdgeInsets.fromLTRB(22, 8, 8, 8),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          textStyle: const TextStyle(
+            fontFamily: AppTheme.fontFamily,
+            fontSize: 17,
+            fontWeight: FontWeight.w800,
+          ),
         ),
-        label: Text(
-          enabled
-              ? 'Konfirmasi $_attendanceLabel'
-              : _state == LocationCheckState.checking
-              ? 'Memeriksa lokasi...'
-              : 'Presensi belum dapat dilakukan',
+        child: Row(
+          children: [
+            Expanded(child: Text(label)),
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: enabled ? AppColors.cyan : AppColors.fieldBorder,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(
+                enabled
+                    ? Icons.arrow_forward_rounded
+                    : Icons.location_searching_rounded,
+                color: enabled ? AppColors.onCyan : AppColors.muted,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -364,9 +456,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   Widget _buildDemoSelector() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
       decoration: BoxDecoration(
-        color: AppColors.paleBlue.withValues(alpha: 0.65),
+        color: AppColors.background,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
@@ -377,6 +469,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
             child: DropdownButton<LocationCheckState>(
               value: _state,
               isExpanded: true,
+              underline: const SizedBox.shrink(),
               items: LocationCheckState.values
                   .map(
                     (state) => DropdownMenuItem(
@@ -384,7 +477,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                       child: Text(
                         _demoLabel(state),
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12),
+                        style: const TextStyle(fontSize: 13),
                       ),
                     ),
                   )
@@ -506,52 +599,71 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   };
 }
 
-class _InfoRow extends StatelessWidget {
-  const _InfoRow({
-    required this.icon,
+enum _Check { pending, passed, failed }
+
+class _CheckRow extends StatelessWidget {
+  const _CheckRow({
+    required this.state,
     required this.label,
     required this.value,
   });
 
-  final IconData icon;
+  final _Check state;
   final String label;
   final String value;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            color: AppColors.paleBlue,
-            borderRadius: BorderRadius.circular(11),
-          ),
-          child: Icon(icon, color: AppColors.ocean, size: 19),
-        ),
-        const SizedBox(width: 11),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
+    final (fg, bg, icon) = switch (state) {
+      _Check.passed => (
+        AppColors.success,
+        AppColors.successBg,
+        Icons.check_rounded,
+      ),
+      _Check.failed => (
+        AppColors.danger,
+        AppColors.dangerBg,
+        Icons.close_rounded,
+      ),
+      _Check.pending => (
+        AppColors.muted,
+        AppColors.border,
+        Icons.more_horiz_rounded,
+      ),
+    };
+    final status = switch (state) {
+      _Check.passed => 'lolos',
+      _Check.failed => 'gagal',
+      _Check.pending => 'sedang diperiksa',
+    };
+    return Semantics(
+      label: '$label, $status',
+      child: ExcludeSemantics(
+        child: Row(
+          children: [
+            Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+              child: Icon(icon, size: 16, color: fg),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
                 label,
-                style: const TextStyle(color: AppColors.muted, fontSize: 11),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                value,
                 style: const TextStyle(
-                  color: AppColors.navy,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-            ],
-          ),
+            ),
+            Text(
+              value,
+              style: const TextStyle(color: AppColors.muted, fontSize: 14),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
