@@ -5,6 +5,9 @@ import '../../services/laravel_gateway.dart' show ServiceFailure;
 import '../../widgets/desk_widgets.dart' show attendanceDate;
 import 'admin_theme.dart';
 import 'admin_widgets.dart';
+import '../../models/leave.dart';
+import '../../widgets/leave_widgets.dart';
+import '../../widgets/samudra_widgets.dart' show monthShort;
 
 const _notRecorded = 'Belum tercatat';
 
@@ -317,7 +320,7 @@ class _PermissionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final permissions = detail?.permissions ?? const [];
+    final permissions = LeaveRequest.listFrom(detail?.permissions);
     return AdminCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -327,18 +330,44 @@ class _PermissionCard extends StatelessWidget {
             trailing: detail == null ? null : '${permissions.length} catatan',
           ),
           const SizedBox(height: 12),
-          Text(
-            detail == null
-                ? 'Memuat catatan…'
-                : detail!.permissionsTracked
-                ? 'Belum ada catatan izin/sakit.'
-                : 'Belum ada catatan. Pencatatan izin/sakit belum tersedia di SI-MELAYUR.',
-            style: const TextStyle(
-              color: AdminColors.muted,
-              fontSize: 12,
-              height: 1.4,
+          for (final leave in permissions)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                children: [
+                  LeaveTypePill(leave.type),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      [
+                        leaveRange(leave.startDate, leave.endDate, monthShort),
+                        if (leave.summary.isNotEmpty) leave.summary,
+                      ].join(' · '),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AdminColors.navy,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
+          if (permissions.isEmpty)
+            Text(
+              detail == null
+                  ? 'Memuat catatan…'
+                  : detail!.permissionsTracked
+                  ? 'Belum ada catatan izin/sakit.'
+                  : 'Belum ada catatan. Pencatatan izin/sakit belum tersedia di SI-MELAYUR.',
+              style: const TextStyle(
+                color: AdminColors.muted,
+                fontSize: 12,
+                height: 1.4,
+              ),
+            ),
         ],
       ),
     );

@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/admin_attendance.dart';
+import '../../models/leave.dart';
 import '../../services/laravel_gateway.dart' show ServiceFailure;
 import 'admin_profile_screen.dart';
 import 'admin_theme.dart';
 import 'admin_widgets.dart';
 import 'attendance_data_screen.dart';
 import 'dashboard_screen.dart';
+import 'leave_admin.dart';
 import 'participant_detail_screen.dart';
 
 /// Membuka tautan unduhan di aplikasi luar (peramban). Dapat diganti saat tes.
@@ -50,6 +52,9 @@ class _AdminShellState extends State<AdminShell> {
   DateTime? _pickedDate;
   RosterView _picked = const RosterView();
   bool _exporting = false;
+
+  /// Dinaikkan saat Data Presensi dimuat ulang agar daftar izin/sakit ikut.
+  int _leaveReload = 0;
 
   @override
   void initState() {
@@ -108,8 +113,10 @@ class _AdminShellState extends State<AdminShell> {
   DateTime get _dataDate =>
       _pickedDate ?? _today.roster?.date ?? DateUtils.dateOnly(DateTime.now());
 
-  Future<void> _refreshData() =>
-      _pickedDate == null ? _loadToday() : _loadPicked(_pickedDate!);
+  Future<void> _refreshData() {
+    setState(() => _leaveReload++);
+    return _pickedDate == null ? _loadToday() : _loadPicked(_pickedDate!);
+  }
 
   Future<void> _pickDate() async {
     final today = _today.roster?.date ?? DateUtils.dateOnly(DateTime.now());
@@ -194,6 +201,18 @@ class _AdminShellState extends State<AdminShell> {
                     onRefresh: _refreshData,
                     onExport: _export,
                     onOpenDetail: _openDetail,
+                    leaveSection: switch (_dataView.roster == null
+                        ? null
+                        : widget.source) {
+                      final LeaveAdminSource source => LeaveAdminSection(
+                        key: ValueKey('leave-$_leaveReload'),
+                        source: source,
+                        date: _dataDate,
+                        openLink: widget.openLink,
+                        onSessionEnded: widget.onSessionEnded,
+                      ),
+                      _ => null,
+                    },
                   ),
                   AdminProfileScreen(
                     name:
