@@ -15,6 +15,7 @@ class AttendanceDataScreen extends StatefulWidget {
     required this.onExport,
     required this.onOpenDetail,
     this.exporting = false,
+    this.leaveSection,
   });
 
   final RosterView view;
@@ -24,6 +25,9 @@ class AttendanceDataScreen extends StatefulWidget {
   final VoidCallback onExport;
   final void Function(AdminParticipantRow row, DateTime date) onOpenDetail;
   final bool exporting;
+
+  /// Daftar izin/sakit pada tanggal terpilih, bila sumber datanya tersedia.
+  final Widget? leaveSection;
 
   @override
   State<AttendanceDataScreen> createState() => _AttendanceDataScreenState();
@@ -114,6 +118,10 @@ class _AttendanceDataScreenState extends State<AttendanceDataScreen> {
               ),
             ),
             const SizedBox(height: 20),
+            if (widget.leaveSection != null) ...[
+              widget.leaveSection!,
+              const SizedBox(height: 20),
+            ],
             if (view.loading) ...[
               const LinearProgressIndicator(),
               const SizedBox(height: 12),

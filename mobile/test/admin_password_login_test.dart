@@ -129,7 +129,12 @@ void main() {
       'device_name': 'SI-MELAYUR Android',
     });
     expect(find.byType(AdminShell), findsOneWidget);
-    expect(backend.requests, ['POST /login/admin', 'GET /admin/attendance']);
+    // Daftar izin/sakit ikut dimuat sekali setelah tanggal roster diketahui.
+    expect(backend.requests, [
+      'POST /login/admin',
+      'GET /admin/attendance',
+      'GET /admin/leave',
+    ]);
     expect(find.text('Belum ada peserta aktif'), findsOneWidget);
     expect(gateway.hasSession, isTrue);
     expect(tester.takeException(), isNull);

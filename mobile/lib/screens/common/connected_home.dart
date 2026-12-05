@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../models/leave.dart';
 import '../../services/device_location.dart';
 import '../../services/geofence.dart';
 import '../../services/laravel_gateway.dart';
@@ -26,6 +27,7 @@ class _ConnectedHomeState extends State<ConnectedHome> {
   Map<String, dynamic>? _access;
   Map<String, dynamic>? _office;
   List<Map<String, dynamic>> _records = [];
+  List<LeaveRequest> _leaves = [];
   bool _historyLoaded = false;
   DeviceFix? _lastFix;
   bool _busy = false;
@@ -48,6 +50,7 @@ class _ConnectedHomeState extends State<ConnectedHome> {
     _access = null;
     _office = null;
     _records = [];
+    _leaves = [];
     _historyLoaded = false;
     _lastFix = null;
   }
@@ -88,12 +91,33 @@ class _ConnectedHomeState extends State<ConnectedHome> {
     }
     setState(() {
       _records = records.cast<Map<String, dynamic>>();
+      _leaves = LeaveRequest.listFrom(result['leaves']);
       _office = office is Map<String, dynamic> ? office : null;
       _historyLoaded = true;
       if (result['limited'] == true) {
         _notice = 'Menampilkan maksimal 200 catatan hari ini.';
       }
     });
+  }
+
+  /// Kirim izin/sakit dari formulir. Galat diteruskan ke formulir agar
+  /// pesannya tampil di sana; sesi yang berakhir menutup akun di belakangnya.
+  Future<LeaveRequest> _submitLeave(LeaveDraft draft) async {
+    try {
+      final leave = await _gateway.submitLeave(draft);
+      if (mounted) {
+        setState(
+          () => _leaves = [
+            leave,
+            ..._leaves.where((item) => item.id != leave.id),
+          ],
+        );
+      }
+      return leave;
+    } on ServiceFailure catch (error) {
+      if (error.sessionEnded && mounted) setState(_clearAccount);
+      rethrow;
+    }
   }
 
   Future<void> _login() => _signInThrough(_gateway.signIn);
@@ -235,6 +259,8 @@ class _ConnectedHomeState extends State<ConnectedHome> {
     return ConnectedDashboard(
       access: _access!,
       records: _records,
+      leaves: _leaves,
+      onSubmitLeave: _submitLeave,
       office: _office,
       historyLoaded: _historyLoaded,
       busy: _busy,
