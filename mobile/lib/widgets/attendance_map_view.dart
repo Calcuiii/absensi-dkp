@@ -13,6 +13,21 @@ const areaFitMaxZoom = 20.0;
 /// Ubin OSM tersedia sampai zoom 19; di atasnya ubin diperbesar.
 const _tileNativeMaxZoom = 19;
 
+/// Pengganti penyedia ubin untuk tes dan tangkapan layar (tanpa jaringan).
+/// Kosong berarti ubin OpenStreetMap biasa.
+@visibleForTesting
+TileProvider? debugMapTileProvider;
+
+/// Lapisan ubin OpenStreetMap yang dipakai semua peta aplikasi.
+TileLayer osmTileLayer({ErrorTileCallBack? onError}) => TileLayer(
+  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  userAgentPackageName: 'id.go.jatimprov.dkp.simelayur',
+  maxNativeZoom: _tileNativeMaxZoom,
+  maxZoom: 21,
+  tileProvider: debugMapTileProvider,
+  errorTileCallback: onError,
+);
+
 class AttendanceMapView extends StatefulWidget {
   const AttendanceMapView({
     super.key,
@@ -123,13 +138,8 @@ class _AttendanceMapViewState extends State<AttendanceMapView> {
                   ),
                 ),
                 children: [
-                  TileLayer(
-                    urlTemplate:
-                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                    userAgentPackageName: 'id.go.jatimprov.dkp.simelayur',
-                    maxNativeZoom: _tileNativeMaxZoom,
-                    maxZoom: 21,
-                    errorTileCallback: (tile, error, stack) {
+                  osmTileLayer(
+                    onError: (tile, error, stack) {
                       if (mounted && !_tileFailed) {
                         setState(() => _tileFailed = true);
                       }

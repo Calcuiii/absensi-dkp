@@ -6,6 +6,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 
 import '../models/admin_attendance.dart';
+import '../models/admin_office.dart';
 import '../models/leave.dart';
 
 class AttendanceConfig {
@@ -41,7 +42,8 @@ class ServiceFailure implements Exception {
   String toString() => message;
 }
 
-class LaravelGateway implements AdminDataSource, LeaveAdminSource {
+class LaravelGateway
+    implements AdminDataSource, LeaveAdminSource, AdminOfficeSource {
   LaravelGateway({http.Client? client, Uri? endpoint, this.googleLogin})
     : _client = client ?? http.Client(),
       _endpoint = endpoint ?? AttendanceConfig.endpoint;
@@ -171,6 +173,25 @@ class LaravelGateway implements AdminDataSource, LeaveAdminSource {
     );
     return _sameHost(result['url']);
   }
+
+  /// Area presensi yang sedang berlaku untuk peserta.
+  @override
+  Future<AdminOffice> adminOffice() async =>
+      AdminOffice.fromJson(await _request('GET', '/admin/office'));
+
+  /// Mengaktifkan area baru dalam satu langkah; area lama dicatat server.
+  @override
+  Future<AdminOffice> activateAdminOffice(OfficeAreaDraft draft) async =>
+      AdminOffice.fromJson(
+        await _request(
+          'PUT',
+          '/admin/office',
+          data: draft.toJson(),
+          statusMessages: const {
+            429: 'Terlalu banyak perubahan. Coba lagi sebentar lagi.',
+          },
+        ),
+      );
 
   /// Pengajuan izin/sakit milik peserta yang sedang masuk.
   Future<List<LeaveRequest>> loadLeave() async =>

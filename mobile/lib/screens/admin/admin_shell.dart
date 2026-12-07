@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/admin_attendance.dart';
+import '../../models/admin_office.dart';
 import '../../models/leave.dart';
+import '../../services/device_location.dart';
 import '../../services/laravel_gateway.dart' show ServiceFailure;
 import 'admin_profile_screen.dart';
 import 'admin_theme.dart';
@@ -10,6 +12,7 @@ import 'admin_widgets.dart';
 import 'attendance_data_screen.dart';
 import 'dashboard_screen.dart';
 import 'leave_admin.dart';
+import 'office_area_screen.dart';
 import 'participant_detail_screen.dart';
 
 /// Membuka tautan unduhan di aplikasi luar (peramban). Dapat diganti saat tes.
@@ -28,6 +31,8 @@ class AdminShell extends StatefulWidget {
     this.busy = false,
     this.error,
     this.openLink = _openExternally,
+    this.officeSource,
+    this.locate = readDeviceLocation,
   });
 
   final Map<String, dynamic> access;
@@ -39,6 +44,10 @@ class AdminShell extends StatefulWidget {
   final bool busy;
   final String? error;
   final LinkOpener openLink;
+
+  /// Pengaturan Area Presensi; kosong berarti barisnya disembunyikan di Profil.
+  final AdminOfficeSource? officeSource;
+  final DeviceLocator locate;
 
   @override
   State<AdminShell> createState() => _AdminShellState();
@@ -56,10 +65,44 @@ class _AdminShellState extends State<AdminShell> {
   /// Dinaikkan saat Data Presensi dimuat ulang agar daftar izin/sakit ikut.
   int _leaveReload = 0;
 
+  AdminOffice? _office;
+
   @override
   void initState() {
     super.initState();
     _loadToday();
+    _loadOffice();
+  }
+
+  /// Area aktif untuk subjudul di Profil; galat cukup membuat subjudul umum.
+  Future<void> _loadOffice() async {
+    final source = widget.officeSource;
+    if (source == null) return;
+    try {
+      final office = await source.adminOffice();
+      if (mounted) setState(() => _office = office);
+    } catch (_) {
+      // Layar Area Presensi menampilkan galatnya sendiri.
+    }
+  }
+
+  void _openOfficeArea() {
+    final source = widget.officeSource;
+    if (source == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => OfficeAreaScreen(
+          source: source,
+          initial: _office,
+          locate: widget.locate,
+          onChanged: (office) => setState(() => _office = office),
+          onSessionEnded: (message) {
+            Navigator.of(context).popUntil((route) => route.isFirst);
+            widget.onSessionEnded?.call(message);
+          },
+        ),
+      ),
+    );
   }
 
   String _failure(Object error) {
@@ -220,6 +263,12 @@ class _AdminShellState extends State<AdminShell> {
                     email: widget.access['email'] as String?,
                     busy: widget.busy,
                     onLogout: widget.onLogout,
+                    officeSubtitle: _office == null
+                        ? null
+                        : officeSummary(_office!),
+                    onOpenOfficeArea: widget.officeSource == null
+                        ? null
+                        : _openOfficeArea,
                   ),
                 ],
               ),
