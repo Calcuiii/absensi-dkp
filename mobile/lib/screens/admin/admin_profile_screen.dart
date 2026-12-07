@@ -12,6 +12,8 @@ class AdminProfileScreen extends StatelessWidget {
     this.email,
     this.busy = false,
     this.onLogout,
+    this.officeSubtitle,
+    this.onOpenOfficeArea,
   });
 
   final String name;
@@ -19,6 +21,12 @@ class AdminProfileScreen extends StatelessWidget {
   final bool busy;
 
   final VoidCallback? onLogout;
+
+  /// Subjudul baris Pengaturan Area Presensi, misalnya "Kantor Pusat · radius 2 m".
+  final String? officeSubtitle;
+
+  /// Membuka Pengaturan Area Presensi; kosong berarti baris disembunyikan.
+  final VoidCallback? onOpenOfficeArea;
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +40,12 @@ class AdminProfileScreen extends StatelessWidget {
             const SizedBox(height: 24),
 
             _buildInformationCard(),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
+            if (onOpenOfficeArea != null) ...[
+              _buildOfficeAreaRow(),
+              const SizedBox(height: 24),
+            ] else
+              const SizedBox(height: 8),
 
             _buildLogoutButton(context),
           ],
@@ -109,6 +122,62 @@ class AdminProfileScreen extends StatelessWidget {
             value: 'Surabaya',
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildOfficeAreaRow() {
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: const ValueKey('profile-office-area'),
+        onTap: busy ? null : onOpenOfficeArea,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: AdminColors.paleBlue,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.edit_location_alt_outlined,
+                  size: 20,
+                  color: AdminColors.ocean,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Pengaturan Area Presensi',
+                      style: TextStyle(
+                        color: AdminColors.navy,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      officeSubtitle ?? 'Titik acuan dan radius presensi',
+                      style: const TextStyle(
+                        color: AdminColors.muted,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: AdminColors.muted),
+            ],
+          ),
+        ),
       ),
     );
   }

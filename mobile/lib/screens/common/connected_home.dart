@@ -191,6 +191,8 @@ class _ConnectedHomeState extends State<ConnectedHome> {
   }
 
   Future<void> _record(String stage) => _perform(() async {
+    // Ambil area terbaru dulu: admin bisa saja baru mengaktifkan area baru.
+    await _refresh();
     final area = OfficeArea.fromJson(_office);
     if (area == null) {
       throw const ServiceFailure(
@@ -254,6 +256,7 @@ class _ConnectedHomeState extends State<ConnectedHome> {
         error: _error,
         onLogout: _logout,
         onSessionEnded: _adminSessionEnded,
+        officeSource: _gateway,
       );
     }
     return ConnectedDashboard(
