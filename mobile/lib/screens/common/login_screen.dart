@@ -228,12 +228,15 @@ class LoginHero extends StatelessWidget {
               ),
             if (showCopy)
               Padding(
-                padding: const EdgeInsets.fromLTRB(24, 40, 24, 30),
+                padding: EdgeInsets.fromLTRB(24, admin ? 40 : 24, 24, 30),
                 child: Column(
                   children: [
                     if (admin) ...[
                       const _AdminBadge(),
                       const SizedBox(height: 12),
+                    ] else ...[
+                      const _InstitutionLogos(),
+                      const SizedBox(height: 16),
                     ],
                     Semantics(
                       header: true,
@@ -349,6 +352,43 @@ class _Halo extends StatelessWidget {
           border: Border.all(color: Colors.white.withValues(alpha: border)),
         ),
       );
+}
+
+class _InstitutionLogos extends StatelessWidget {
+  const _InstitutionLogos();
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    image: true,
+    label: 'Logo Pemerintah Provinsi Jawa Timur dan DKP Jawa Timur',
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Image.asset('assets/brand/pemprov-jatim.png', width: 26, height: 36),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 9),
+            child: SizedBox(
+              width: 1,
+              height: 24,
+              child: ColoredBox(color: Color(0xFFCAD5E8)),
+            ),
+          ),
+          Image.asset(
+            'assets/brand/dkp-jatim.png',
+            width: 64,
+            height: 36,
+            fit: BoxFit.cover,
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _AdminBadge extends StatelessWidget {

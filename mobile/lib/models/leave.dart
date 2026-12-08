@@ -2,6 +2,8 @@ import 'dart:typed_data';
 
 import 'package:intl/intl.dart';
 
+const leaveAdvanceDays = 30;
+
 /// Jenis ketidakhadiran yang dicatat peserta.
 enum LeaveType {
   sick('sick', 'Sakit'),
