@@ -45,7 +45,11 @@ class _Backend {
           'date': '2026-12-03',
           'summary': {'total': 0},
           'participants': <Object>[],
+          'permissionsTracked': true,
         });
+      }
+      if (path == '/admin/leave') {
+        return _json({'date': '2026-12-03', 'requests': <Object>[]});
       }
       return _json({'records': []});
     }),

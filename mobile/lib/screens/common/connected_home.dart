@@ -28,6 +28,7 @@ class _ConnectedHomeState extends State<ConnectedHome> {
   Map<String, dynamic>? _office;
   List<Map<String, dynamic>> _records = [];
   List<LeaveRequest> _leaves = [];
+  bool _canSubmitLeave = false;
   bool _historyLoaded = false;
   DeviceFix? _lastFix;
   bool _busy = false;
@@ -51,6 +52,7 @@ class _ConnectedHomeState extends State<ConnectedHome> {
     _office = null;
     _records = [];
     _leaves = [];
+    _canSubmitLeave = false;
     _historyLoaded = false;
     _lastFix = null;
   }
@@ -85,13 +87,15 @@ class _ConnectedHomeState extends State<ConnectedHome> {
     if (!mounted) return;
     final records = result['records'];
     final office = result['office'];
+    final leaves = result['leaves'];
     if (records is! List ||
         records.any((record) => record is! Map<String, dynamic>)) {
       throw const ServiceFailure('Riwayat dari server tidak valid.');
     }
     setState(() {
       _records = records.cast<Map<String, dynamic>>();
-      _leaves = LeaveRequest.listFrom(result['leaves']);
+      _leaves = LeaveRequest.listFrom(leaves);
+      _canSubmitLeave = leaves is List;
       _office = office is Map<String, dynamic> ? office : null;
       _historyLoaded = true;
       if (result['limited'] == true) {
@@ -263,7 +267,7 @@ class _ConnectedHomeState extends State<ConnectedHome> {
       access: _access!,
       records: _records,
       leaves: _leaves,
-      onSubmitLeave: _submitLeave,
+      onSubmitLeave: _canSubmitLeave ? _submitLeave : null,
       office: _office,
       historyLoaded: _historyLoaded,
       busy: _busy,

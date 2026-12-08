@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 import '../../models/admin_office.dart';
 import '../../services/device_location.dart';
 import '../../services/geofence.dart' show formatMeters, haversineMeters;
+import '../../services/office_address_search.dart';
 import 'admin_theme.dart';
 import 'admin_widgets.dart';
 import 'office_area_map.dart';
@@ -39,11 +40,14 @@ class _OfficeAreaEditScreenState extends State<OfficeAreaEditScreen> {
     text: '${widget.office.radius ?? 2}',
   );
   late LatLng _point = widget.office.center ?? fallbackOfficePoint;
+  int _mapRevision = 0;
+  bool _searchingAddress = false;
+  String? _addressSearchStatus;
 
   @override
   void initState() {
     super.initState();
-    _address.addListener(_changed);
+    _address.addListener(_addressChanged);
     _radius.addListener(_changed);
   }
 
@@ -55,6 +59,8 @@ class _OfficeAreaEditScreenState extends State<OfficeAreaEditScreen> {
   }
 
   void _changed() => setState(() {});
+
+  void _addressChanged() => setState(() => _addressSearchStatus = null);
 
   AdminOffice get _office => widget.office;
 
@@ -76,6 +82,7 @@ class _OfficeAreaEditScreenState extends State<OfficeAreaEditScreen> {
       _radiusValue != _office.radius;
 
   bool get _canReview =>
+      !_searchingAddress &&
       _radiusValue != null &&
       _address.text.trim().length <= maxOfficeAddressLength &&
       _hasChanges;
@@ -87,6 +94,61 @@ class _OfficeAreaEditScreenState extends State<OfficeAreaEditScreen> {
       text: '$next',
       selection: TextSelection.collapsed(offset: '$next'.length),
     );
+  }
+
+  Future<void> _findAddress() async {
+    final query = _address.text.trim();
+    if (query.isEmpty || _searchingAddress) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _searchingAddress = true;
+      _addressSearchStatus = null;
+    });
+    try {
+      final matches = await searchOfficeAddress(query);
+      if (!mounted || query != _address.text.trim()) return;
+      if (matches.isEmpty) {
+        setState(
+          () => _addressSearchStatus =
+              'Alamat tidak ditemukan. Lengkapi alamat atau geser peta.',
+        );
+        return;
+      }
+
+      if (matches.length > 1) setState(() => _searchingAddress = false);
+      final selected = matches.length == 1
+          ? matches.single
+          : await showDialog<OfficeAddressMatch>(
+              context: context,
+              builder: (context) => SimpleDialog(
+                title: const Text('Pilih hasil pencarian'),
+                children: [
+                  for (final match in matches)
+                    SimpleDialogOption(
+                      onPressed: () => Navigator.of(context).pop(match),
+                      child: Text(match.label),
+                    ),
+                ],
+              ),
+            );
+      if (!mounted || selected == null || query != _address.text.trim()) return;
+      setState(() {
+        _point = selected.point;
+        _mapRevision++;
+        _addressSearchStatus =
+            'Pin diarahkan ke hasil pencarian. Periksa posisinya di peta.';
+      });
+    } catch (_) {
+      if (!mounted || query != _address.text.trim()) return;
+      setState(
+        () => _addressSearchStatus =
+            'Pencarian alamat belum tersedia. Coba lagi atau geser peta.',
+      );
+    } finally {
+      if (mounted && _searchingAddress) {
+        setState(() => _searchingAddress = false);
+      }
+    }
   }
 
   Future<void> _review() async {
@@ -162,8 +224,29 @@ class _OfficeAreaEditScreenState extends State<OfficeAreaEditScreen> {
               ),
             ),
             const SizedBox(height: 6),
-            const _Helper(
-              'Teks yang dibaca peserta. Mengubah alamat tidak memindahkan pin.',
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: _searchingAddress || _address.text.trim().isEmpty
+                    ? null
+                    : _findAddress,
+                icon: _searchingAddress
+                    ? const SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.search_rounded),
+                label: Text(
+                  _searchingAddress ? 'Mencari alamat…' : 'Cari Alamat',
+                ),
+              ),
+            ),
+            Semantics(
+              liveRegion: true,
+              child: _Helper(
+                _addressSearchStatus ??
+                    'Cari alamat untuk mengarahkan pin di peta.',
+              ),
             ),
             const SizedBox(height: 24),
             const _SectionHeader(
@@ -175,6 +258,7 @@ class _OfficeAreaEditScreenState extends State<OfficeAreaEditScreen> {
             ),
             const SizedBox(height: 8),
             OfficePickerMap(
+              key: ValueKey(_mapRevision),
               initialCenter: _point,
               radius: (_radiusValue ?? current ?? 2).toDouble(),
               active: center,

@@ -129,10 +129,12 @@ class _AdminShellState extends State<AdminShell> {
   }
 
   Future<void> _loadPicked(DateTime date) async {
+    final futureDate = date.isAfter(_todayDate);
     setState(() {
       _pickedDate = date;
-      _picked = const RosterView(loading: true);
+      _picked = RosterView(loading: !futureDate);
     });
+    if (futureDate) return;
     try {
       final roster = await widget.source.adminRoster(date);
       if (mounted && _pickedDate == date) {
@@ -146,15 +148,12 @@ class _AdminShellState extends State<AdminShell> {
     }
   }
 
-  bool _isToday(DateTime date) {
-    final today = _today.roster?.date ?? DateUtils.dateOnly(DateTime.now());
-    return DateUtils.isSameDay(date, today);
-  }
-
   RosterView get _dataView => _pickedDate == null ? _today : _picked;
 
-  DateTime get _dataDate =>
-      _pickedDate ?? _today.roster?.date ?? DateUtils.dateOnly(DateTime.now());
+  DateTime get _todayDate =>
+      _today.roster?.date ?? DateUtils.dateOnly(DateTime.now());
+
+  DateTime get _dataDate => _pickedDate ?? _todayDate;
 
   Future<void> _refreshData() {
     setState(() => _leaveReload++);
@@ -162,18 +161,27 @@ class _AdminShellState extends State<AdminShell> {
   }
 
   Future<void> _pickDate() async {
-    final today = _today.roster?.date ?? DateUtils.dateOnly(DateTime.now());
+    final today = _todayDate;
+    final supportsUpcomingLeave =
+        widget.source is LeaveAdminSource &&
+        _today.roster?.permissionsTracked == true;
+    final lastDate = supportsUpcomingLeave
+        ? DateUtils.addDaysToDate(today, leaveAdvanceDays)
+        : today;
     final picked = await showDatePicker(
       context: context,
-      initialDate: _dataDate,
+      currentDate: today,
+      initialDate: _dataDate.isAfter(lastDate) ? today : _dataDate,
       firstDate: DateTime(2020),
-      lastDate: today,
-      helpText: 'Pilih tanggal presensi',
+      lastDate: lastDate,
+      helpText: supportsUpcomingLeave
+          ? 'Pilih tanggal presensi atau izin/sakit'
+          : 'Pilih tanggal presensi',
       cancelText: 'Batal',
       confirmText: 'Pilih',
     );
     if (picked == null || !mounted) return;
-    if (_isToday(picked)) {
+    if (DateUtils.isSameDay(picked, today)) {
       setState(() => _pickedDate = null);
       await _loadToday();
     } else {
@@ -222,6 +230,10 @@ class _AdminShellState extends State<AdminShell> {
   @override
   Widget build(BuildContext context) {
     final message = widget.error;
+    final futureDate = _dataDate.isAfter(_todayDate);
+    final tracksLeave =
+        (futureDate ? _today.roster : _dataView.roster)?.permissionsTracked ==
+        true;
     return Theme(
       data: adminTheme,
       child: Scaffold(
@@ -239,21 +251,21 @@ class _AdminShellState extends State<AdminShell> {
                   AttendanceDataScreen(
                     view: _dataView,
                     date: _dataDate,
+                    futureDate: futureDate,
                     exporting: _exporting,
                     onPickDate: _pickDate,
                     onRefresh: _refreshData,
                     onExport: _export,
                     onOpenDetail: _openDetail,
-                    leaveSection: switch (_dataView.roster == null
-                        ? null
-                        : widget.source) {
-                      final LeaveAdminSource source => LeaveAdminSection(
-                        key: ValueKey('leave-$_leaveReload'),
-                        source: source,
-                        date: _dataDate,
-                        openLink: widget.openLink,
-                        onSessionEnded: widget.onSessionEnded,
-                      ),
+                    leaveSection: switch (widget.source) {
+                      final LeaveAdminSource source when tracksLeave =>
+                        LeaveAdminSection(
+                          key: ValueKey((_dataDate, _leaveReload)),
+                          source: source,
+                          date: _dataDate,
+                          openLink: widget.openLink,
+                          onSessionEnded: widget.onSessionEnded,
+                        ),
                       _ => null,
                     },
                   ),

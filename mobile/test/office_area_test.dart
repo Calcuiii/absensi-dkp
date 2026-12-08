@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -209,6 +210,56 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Ubah Area Presensi'), findsOneWidget);
+  });
+
+  testWidgets('memilih hasil alamat memindahkan pin dan kamera saja', (
+    tester,
+  ) async {
+    const channel = MethodChannel('si_melayur/office_address');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'search');
+      expect(call.arguments, 'Jalan Kantor Baru, Surabaya');
+      return [
+        {'latitude': -7.31, 'longitude': 112.7, 'label': 'Alamat A'},
+        {'latitude': -7.32, 'longitude': 112.71, 'label': 'Alamat B'},
+      ];
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    final source = _Source();
+    await _openEdit(tester, source);
+    await tester.enterText(
+      find.byKey(const ValueKey('office-address')),
+      'Jalan Kantor Baru, Surabaya',
+    );
+    await tester.tap(find.text('Cari Alamat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Alamat B'));
+    await tester.pumpAndSettle();
+
+    final map = tester.widget<FlutterMap>(find.byType(FlutterMap).last);
+    expect(map.mapController!.camera.center.latitude, closeTo(-7.32, 0.000001));
+    expect(
+      map.mapController!.camera.center.longitude,
+      closeTo(112.71, 0.000001),
+    );
+    expect(find.text('-7.3200000, 112.7100000'), findsOneWidget);
+    expect(source.activated, isEmpty);
+  });
+
+  testWidgets('alamat tanpa hasil mempertahankan posisi pin', (tester) async {
+    const channel = MethodChannel('si_melayur/office_address');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (_) async => []);
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await _openEdit(tester, _Source());
+    await tester.tap(find.text('Cari Alamat'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Alamat tidak ditemukan'), findsOneWidget);
+    expect(find.text('-7.3285870, 112.7293600'), findsOneWidget);
   });
 
   testWidgets('radius divalidasi dan Tinjau butuh perubahan', (tester) async {

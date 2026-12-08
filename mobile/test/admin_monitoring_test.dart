@@ -104,7 +104,7 @@ class _Source implements AdminDataSource {
 
 Future<List<Uri>> _pump(
   WidgetTester tester,
-  _Source source, {
+  AdminDataSource source, {
   ValueChanged<String>? onSessionEnded,
 }) async {
   tester.view.physicalSize = const Size(400, 1400);
@@ -206,6 +206,97 @@ void main() {
     expect(source.requested, [null, '2026-12-02']);
     expect(_visible('Rabu, 2 Desember 2026'), findsOneWidget);
     expect(_visible('Masuk —'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Data Presensi skips izin/sakit on servers without it', (
+    tester,
+  ) async {
+    final requested = <String>[];
+    final gateway = LaravelGateway(
+      endpoint: Uri.parse('https://office.test/api/mobile'),
+      client: MockClient((request) async {
+        requested.add(request.url.path);
+        if (request.url.path.endsWith('/admin/leave')) {
+          return http.Response(
+            jsonEncode({
+              'message': 'The route api/mobile/admin/leave could not be found.',
+            }),
+            404,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response(
+          jsonEncode(
+            _roster('2026-12-03', [_row('1', 'Peserta Uji', 'notCheckedIn')]),
+          ),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    )..useSessionForTesting('a' * 64);
+
+    await _pump(tester, gateway);
+    await tester.tap(find.byTooltip('Data Presensi'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Peserta Uji'), findsWidgets);
+    expect(find.text('Coba lagi'), findsNothing);
+    expect(requested, isNot(contains('/api/mobile/admin/leave')));
+  });
+
+  testWidgets('Tomorrow shows scheduled leave without loading attendance', (
+    tester,
+  ) async {
+    final attendanceDates = <String?>[];
+    final leaveDates = <String?>[];
+    final gateway = LaravelGateway(
+      endpoint: Uri.parse('https://office.test/api/mobile'),
+      client: MockClient((request) async {
+        final date = request.url.queryParameters['date'];
+        final Object body;
+        if (request.url.path.endsWith('/admin/leave')) {
+          leaveDates.add(date);
+          body = {
+            'date': date,
+            'requests': [
+              if (date == '2026-12-04')
+                {
+                  'id': '1',
+                  'name': 'Peserta Izin Besok',
+                  'type': 'permit',
+                  'startDate': date,
+                  'endDate': date,
+                },
+            ],
+          };
+        } else {
+          attendanceDates.add(date);
+          body = _roster('2026-12-03', [])..['permissionsTracked'] = true;
+        }
+        return http.Response(
+          jsonEncode(body),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    )..useSessionForTesting('a' * 64);
+
+    await _pump(tester, gateway);
+    await tester.tap(find.byTooltip('Data Presensi'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ubah'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('4'));
+    await tester.tap(find.text('Pilih'));
+    await tester.pumpAndSettle();
+
+    expect(attendanceDates, [null]);
+    expect(leaveDates, ['2026-12-03', '2026-12-04']);
+    expect(find.text('Jumat, 4 Desember 2026'), findsOneWidget);
+    expect(find.text('Peserta Izin Besok'), findsOneWidget);
+    expect(find.text('Daftar Peserta'), findsNothing);
+    expect(find.byTooltip('Unduh rekap CSV'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

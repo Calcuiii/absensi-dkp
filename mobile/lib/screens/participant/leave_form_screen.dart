@@ -111,7 +111,7 @@ class _LeaveFormScreenState extends State<LeaveFormScreen> {
     final picked = await showDateRangePicker(
       context: context,
       firstDate: _today.subtract(const Duration(days: 7)),
-      lastDate: _today.add(const Duration(days: 30)),
+      lastDate: DateUtils.addDaysToDate(_today, leaveAdvanceDays),
       initialDateRange: _custom,
       helpText: 'Pilih tanggal izin/sakit',
       cancelText: 'Batal',
