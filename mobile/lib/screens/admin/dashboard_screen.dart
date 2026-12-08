@@ -99,12 +99,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   color: AdminColors.muted,
                 ),
                 const SizedBox(width: 7),
-                Text(
-                  attendanceDate(roster?.date ?? DateTime.now()),
-                  style: const TextStyle(
-                    color: AdminColors.muted,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
+                Expanded(
+                  child: Text(
+                    attendanceDate(roster?.date ?? DateTime.now()),
+                    style: const TextStyle(
+                      color: AdminColors.muted,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],

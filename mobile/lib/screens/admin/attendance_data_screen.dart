@@ -15,6 +15,8 @@ class AttendanceDataScreen extends StatefulWidget {
     required this.onExport,
     required this.onOpenDetail,
     this.exporting = false,
+    this.futureDate = false,
+    this.leaveSection,
   });
 
   final RosterView view;
@@ -24,6 +26,10 @@ class AttendanceDataScreen extends StatefulWidget {
   final VoidCallback onExport;
   final void Function(AdminParticipantRow row, DateTime date) onOpenDetail;
   final bool exporting;
+  final bool futureDate;
+
+  /// Daftar izin/sakit pada tanggal terpilih, bila sumber datanya tersedia.
+  final Widget? leaveSection;
 
   @override
   State<AttendanceDataScreen> createState() => _AttendanceDataScreenState();
@@ -53,18 +59,19 @@ class _AttendanceDataScreenState extends State<AttendanceDataScreen> {
       appBar: AppBar(
         title: const Text('Data Presensi'),
         actions: [
-          IconButton(
-            tooltip: 'Unduh rekap CSV',
-            onPressed: roster == null || widget.exporting
-                ? null
-                : widget.onExport,
-            icon: widget.exporting
-                ? const SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.download_rounded),
-          ),
+          if (!widget.futureDate)
+            IconButton(
+              tooltip: 'Unduh rekap CSV',
+              onPressed: roster == null || widget.exporting
+                  ? null
+                  : widget.onExport,
+              icon: widget.exporting
+                  ? const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.download_rounded),
+            ),
           const SizedBox(width: 4),
         ],
       ),
@@ -74,51 +81,65 @@ class _AttendanceDataScreenState extends State<AttendanceDataScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
           children: [
-            _DateCard(date: widget.date, onChange: widget.onPickDate),
-            const SizedBox(height: 14),
-            AdminSearchBar(
-              controller: _search,
-              filter: _filter,
-              onFilter: (status) => setState(() => _filter = status),
+            _DateCard(
+              date: widget.date,
+              label: widget.futureDate
+                  ? 'Tanggal Izin / Sakit'
+                  : 'Tanggal Presensi',
+              onChange: widget.onPickDate,
             ),
-            const SizedBox(height: 12),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final choice in <AdminStatus?>[
-                    null,
-                    AdminStatus.onTime,
-                    AdminStatus.late,
-                    AdminStatus.permission,
-                    AdminStatus.notCheckedIn,
-                  ])
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text(choice?.label ?? 'Semua'),
-                        selected: _filter == choice,
-                        showCheckmark: false,
-                        labelStyle: TextStyle(
-                          fontFamily: 'Manrope',
-                          color: _filter == choice
-                              ? AdminColors.white
-                              : AdminColors.navy,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        ),
-                        onSelected: (_) => setState(() => _filter = choice),
-                      ),
-                    ),
-                ],
+            if (!widget.futureDate) ...[
+              const SizedBox(height: 14),
+              AdminSearchBar(
+                controller: _search,
+                filter: _filter,
+                onFilter: (status) => setState(() => _filter = status),
               ),
-            ),
+              const SizedBox(height: 12),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final choice in <AdminStatus?>[
+                      null,
+                      AdminStatus.onTime,
+                      AdminStatus.late,
+                      AdminStatus.permission,
+                      AdminStatus.notCheckedIn,
+                    ])
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text(choice?.label ?? 'Semua'),
+                          selected: _filter == choice,
+                          showCheckmark: false,
+                          labelStyle: TextStyle(
+                            fontFamily: 'Manrope',
+                            color: _filter == choice
+                                ? AdminColors.white
+                                : AdminColors.navy,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          onSelected: (_) => setState(() => _filter = choice),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 20),
+            if (widget.leaveSection != null) ...[
+              widget.leaveSection!,
+              const SizedBox(height: 20),
+            ],
             if (view.loading) ...[
               const LinearProgressIndicator(),
               const SizedBox(height: 12),
             ],
-            if (roster == null && view.error != null)
+            if (widget.futureDate)
+              const Text('Presensi belum tersedia untuk tanggal mendatang.')
+            else if (roster == null && view.error != null)
               AdminPlaceholder(
                 icon: Icons.cloud_off_outlined,
                 title: 'Data belum dimuat',
@@ -162,9 +183,14 @@ class _AttendanceDataScreenState extends State<AttendanceDataScreen> {
 }
 
 class _DateCard extends StatelessWidget {
-  const _DateCard({required this.date, required this.onChange});
+  const _DateCard({
+    required this.date,
+    required this.label,
+    required this.onChange,
+  });
 
   final DateTime date;
+  final String label;
   final VoidCallback onChange;
 
   @override
@@ -188,9 +214,9 @@ class _DateCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Tanggal Presensi',
-                style: TextStyle(
+              Text(
+                label,
+                style: const TextStyle(
                   color: AdminColors.muted,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,

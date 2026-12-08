@@ -207,6 +207,12 @@ void main() {
       expect(find.text('Presensi Masuk'), findsOneWidget);
       expect(find.text('Andi Pratama'), findsNothing);
       expect(find.byType(ConnectedDashboard), findsOneWidget);
+      expect(
+        tester
+            .widget<ConnectedDashboard>(find.byType(ConnectedDashboard))
+            .onSubmitLeave,
+        isNull,
+      );
     },
   );
 
