@@ -151,6 +151,15 @@ void main() {
   testWidgets('Login', (tester) async {
     await _loadFonts(tester);
     await _pumpApp(tester, LoginScreen(onSignIn: () {}, onOpenAdmin: () {}));
+    final logos = tester.widgetList<Image>(find.byType(Image)).toList();
+    expect(logos, hasLength(2));
+    final context = tester.element(find.byType(LoginScreen));
+    await tester.runAsync(
+      () => Future.wait([
+        for (final logo in logos) precacheImage(logo.image, context),
+      ]),
+    );
+    await tester.pumpAndSettle();
     await _save(tester, 'login');
     await _pumpApp(
       tester,
@@ -160,6 +169,7 @@ void main() {
         onBack: () {},
       ),
     );
+    expect(find.byType(Image), findsNothing);
     await _save(tester, 'login-admin');
   }, skip: !_enabled);
 

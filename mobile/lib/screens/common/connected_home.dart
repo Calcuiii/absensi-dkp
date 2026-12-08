@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../models/leave.dart';
 import '../../services/device_location.dart';
 import '../../services/geofence.dart';
 import '../../services/laravel_gateway.dart';
@@ -26,6 +27,8 @@ class _ConnectedHomeState extends State<ConnectedHome> {
   Map<String, dynamic>? _access;
   Map<String, dynamic>? _office;
   List<Map<String, dynamic>> _records = [];
+  List<LeaveRequest> _leaves = [];
+  bool _canSubmitLeave = false;
   bool _historyLoaded = false;
   DeviceFix? _lastFix;
   bool _busy = false;
@@ -48,6 +51,8 @@ class _ConnectedHomeState extends State<ConnectedHome> {
     _access = null;
     _office = null;
     _records = [];
+    _leaves = [];
+    _canSubmitLeave = false;
     _historyLoaded = false;
     _lastFix = null;
   }
@@ -82,18 +87,41 @@ class _ConnectedHomeState extends State<ConnectedHome> {
     if (!mounted) return;
     final records = result['records'];
     final office = result['office'];
+    final leaves = result['leaves'];
     if (records is! List ||
         records.any((record) => record is! Map<String, dynamic>)) {
       throw const ServiceFailure('Riwayat dari server tidak valid.');
     }
     setState(() {
       _records = records.cast<Map<String, dynamic>>();
+      _leaves = LeaveRequest.listFrom(leaves);
+      _canSubmitLeave = leaves is List;
       _office = office is Map<String, dynamic> ? office : null;
       _historyLoaded = true;
       if (result['limited'] == true) {
         _notice = 'Menampilkan maksimal 200 catatan hari ini.';
       }
     });
+  }
+
+  /// Kirim izin/sakit dari formulir. Galat diteruskan ke formulir agar
+  /// pesannya tampil di sana; sesi yang berakhir menutup akun di belakangnya.
+  Future<LeaveRequest> _submitLeave(LeaveDraft draft) async {
+    try {
+      final leave = await _gateway.submitLeave(draft);
+      if (mounted) {
+        setState(
+          () => _leaves = [
+            leave,
+            ..._leaves.where((item) => item.id != leave.id),
+          ],
+        );
+      }
+      return leave;
+    } on ServiceFailure catch (error) {
+      if (error.sessionEnded && mounted) setState(_clearAccount);
+      rethrow;
+    }
   }
 
   Future<void> _login() => _signInThrough(_gateway.signIn);
@@ -167,6 +195,8 @@ class _ConnectedHomeState extends State<ConnectedHome> {
   }
 
   Future<void> _record(String stage) => _perform(() async {
+    // Ambil area terbaru dulu: admin bisa saja baru mengaktifkan area baru.
+    await _refresh();
     final area = OfficeArea.fromJson(_office);
     if (area == null) {
       throw const ServiceFailure(
@@ -230,11 +260,14 @@ class _ConnectedHomeState extends State<ConnectedHome> {
         error: _error,
         onLogout: _logout,
         onSessionEnded: _adminSessionEnded,
+        officeSource: _gateway,
       );
     }
     return ConnectedDashboard(
       access: _access!,
       records: _records,
+      leaves: _leaves,
+      onSubmitLeave: _canSubmitLeave ? _submitLeave : null,
       office: _office,
       historyLoaded: _historyLoaded,
       busy: _busy,

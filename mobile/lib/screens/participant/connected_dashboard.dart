@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../../models/leave.dart';
 import '../../models/models.dart';
+import '../../services/daily_tasks.dart';
 import '../../services/device_location.dart';
 import '../../services/geofence.dart';
 import '../../services/pj_contact.dart';
@@ -14,6 +16,9 @@ import '../../widgets/common_widgets.dart';
 import '../../widgets/desk_widgets.dart';
 import '../../widgets/glass_widgets.dart';
 import '../../widgets/samudra_widgets.dart';
+import '../../widgets/today_tasks_ring.dart';
+import '../../widgets/leave_widgets.dart';
+import 'leave_form_screen.dart';
 import 'location_screen.dart';
 
 /// Shows only the account and records returned by the server.
@@ -35,6 +40,9 @@ class ConnectedDashboard extends StatefulWidget {
     this.lastFix,
     this.locate,
     this.watch,
+    this.taskStore,
+    this.leaves = const [],
+    this.onSubmitLeave,
   });
 
   final Map<String, dynamic> access;
@@ -56,11 +64,20 @@ class ConnectedDashboard extends StatefulWidget {
   /// juga kosong.
   final DeviceFixStream? watch;
 
+  /// Penyimpanan tugas harian; bawaan shared_preferences di HP.
+  final TaskStore? taskStore;
+
+  /// Izin/sakit milik peserta dari server, terbaru lebih dulu.
+  final List<LeaveRequest> leaves;
+
+  /// Kirim izin/sakit; null menyembunyikan tombol Izin / Sakit.
+  final Future<LeaveRequest> Function(LeaveDraft draft)? onSubmitLeave;
+
   @override
   State<ConnectedDashboard> createState() => _ConnectedDashboardState();
 }
 
-enum _HistoryFilter { all, present, open }
+enum _HistoryFilter { all, present, late, permit, sick }
 
 class _ConnectedDashboardState extends State<ConnectedDashboard> {
   static const _officeName = 'Kantor DKP Jatim';
@@ -125,6 +142,15 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
   }
 
   OfficeArea? get _area => OfficeArea.fromJson(widget.office);
+
+  /// Batas jam masuk (WIB). Dipakai dari server bila dikirim; bila belum,
+  /// sama dengan bawaan server (`ATTENDANCE_CHECK_IN_DEADLINE`, 07:30).
+  String get _deadline {
+    final value = widget.office?['checkInDeadline'];
+    return value is String && validTaskTime(value.replaceAll(':', '.'))
+        ? value
+        : '07:30';
+  }
 
   /// Bacaan lokasi terbaru antara layar Lokasi dan presensi terakhir.
   DeviceFix? get _fix {
@@ -318,6 +344,17 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
       Row(
         children: [
           Expanded(child: GlassTitle(title)),
+          if (_index == 1 && !_admin && widget.onSubmitLeave != null) ...[
+            GradientPillButton(
+              key: const ValueKey('open-leave-form'),
+              label: 'Izin / Sakit',
+              icon: Icons.add_rounded,
+              height: 44,
+              fontSize: 13,
+              onPressed: widget.busy ? null : _openLeaveForm,
+            ),
+            const SizedBox(width: 8),
+          ],
           if (_index < 2) _refreshButton(size: 46),
           if (_index == 2) _logoutPill(),
         ],
@@ -353,147 +390,128 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
     }
     final checkIn = attendanceTime(_today['checkIn']);
     final checkOut = attendanceTime(_today['checkOut']);
+    final late = isLateCheckIn(checkIn, _deadline);
     return [
       _heroCard(checkIn, checkOut),
-      const SizedBox(height: 18),
+      const SizedBox(height: 16),
       Row(
         children: [
-          Expanded(child: _timeCard('Masuk', Icons.login_rounded, checkIn)),
+          Expanded(
+            child: _timeCard('Masuk', Icons.login_rounded, checkIn, late: late),
+          ),
           const SizedBox(width: 12),
           Expanded(child: _timeCard('Pulang', Icons.logout_rounded, checkOut)),
         ],
       ),
-      const SizedBox(height: 18),
+      const SizedBox(height: 16),
       _locationRow(),
       if (checkOut == null) ...[
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
         PillButton(
           label: checkIn == null ? 'Presensi Masuk' : 'Presensi Pulang',
           icon: checkIn == null ? Icons.login_rounded : Icons.logout_rounded,
           onPressed: _attendanceAction,
         ),
       ],
+      const SizedBox(height: 26),
+      TodayTasksRing(
+        store: widget.taskStore ?? const SharedPreferencesTaskStore(),
+        account: '${widget.access['email'] ?? _name}',
+        day: _day,
+        checkIn: checkIn,
+        checkOut: checkOut,
+        late: late,
+      ),
     ];
   }
 
   Widget _heroCard(String? checkIn, String? checkOut) {
-    final (status, dot, detail, progress) = checkIn == null
+    final (status, dot, detail) = checkIn == null
         ? (
             'BELUM PRESENSI MASUK',
             AppColors.sunny,
-            'WIB · catat presensi masuk saat tiba',
-            0.0,
+            'WIB · batas masuk ${_deadline.replaceAll('.', ':')}',
           )
         : checkOut == null
         ? (
             'SUDAH PRESENSI MASUK',
             const Color(0xFF7EE2B8),
             'WIB · jangan lupa presensi pulang',
-            .5,
           )
         : (
             'PRESENSI HARI INI SELESAI',
             AppColors.white,
             'WIB · sampai jumpa besok',
-            1.0,
           );
     return Semantics(
       container: true,
       label: 'Status presensi hari ini',
       child: GradientCard(
-        height: 224,
         padding: EdgeInsets.zero,
         child: Stack(
           children: [
             const Positioned(
-              right: 48,
-              top: 46,
+              right: 44,
+              top: 40,
               child: ExcludeSemantics(child: GlowMark(size: 48)),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(22, 22, 22, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 20, 22, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: dot,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          status,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: .4,
-                            color: AppColors.onCardSoft,
+                      Row(
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: dot,
+                              shape: BoxShape.circle,
+                            ),
                           ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    DateFormat('HH.mm').format(_now),
-                    style: const TextStyle(
-                      fontSize: 58,
-                      height: 1,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -2,
-                      color: AppColors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    detail,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.onCardMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Positioned(
-              left: 22,
-              right: 22,
-              bottom: 20,
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      const Expanded(
-                        child: Text(
-                          'Progres presensi hari ini',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.onCardSoft,
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              status,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: .4,
+                                color: AppColors.onCardSoft,
+                              ),
+                            ),
                           ),
-                        ),
+                        ],
                       ),
+                      const SizedBox(height: 10),
                       Text(
-                        '${(progress * 100).round()}%',
+                        DateFormat('HH.mm').format(_now),
                         style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.onCardSoft,
+                          fontSize: 54,
+                          height: 1,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -2,
+                          color: AppColors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        detail,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.onCardMuted,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  _HeroProgress(value: progress),
-                ],
-              ),
+                ),
+                const SizedBox(height: 22),
+              ],
             ),
           ],
         ),
@@ -501,9 +519,14 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
     );
   }
 
-  Widget _timeCard(String label, IconData icon, String? time) => Semantics(
+  Widget _timeCard(
+    String label,
+    IconData icon,
+    String? time, {
+    bool late = false,
+  }) => Semantics(
     container: true,
-    label: '$label ${time ?? 'belum tercatat'}',
+    label: '$label ${time ?? 'belum tercatat'}${late ? ', terlambat' : ''}',
     excludeSemantics: true,
     child: GlassCard(
       color: const Color(0xB8FFFFFF),
@@ -522,6 +545,34 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
                   color: AppColors.muted,
                 ),
               ),
+              if (late) ...[
+                const SizedBox(width: 6),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFDE7E2),
+                        borderRadius: BorderRadius.circular(99),
+                        border: Border.all(color: const Color(0xFFF3B7AA)),
+                      ),
+                      child: const Text(
+                        'Terlambat',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFFC2452F),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 6),
@@ -739,14 +790,43 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
   // RIWAYAT
   // ------------------------------------------------------------------
 
+  bool _isLate(Map<String, dynamic> record) =>
+      isLateCheckIn(attendanceTime(record['checkIn']), _deadline);
+
   bool _matches(Map<String, dynamic> record) {
     final checkIn = attendanceTime(record['checkIn']);
-    final checkOut = attendanceTime(record['checkOut']);
     return switch (_filter) {
       _HistoryFilter.all => true,
       _HistoryFilter.present => checkIn != null,
-      _HistoryFilter.open => checkIn != null && checkOut == null,
+      _HistoryFilter.late => checkIn != null && _isLate(record),
+      _HistoryFilter.permit || _HistoryFilter.sick => false,
     };
+  }
+
+  bool _leaveMatches(LeaveRequest leave) => switch (_filter) {
+    _HistoryFilter.all => true,
+    _HistoryFilter.permit => leave.type == LeaveType.permit,
+    _HistoryFilter.sick => leave.type == LeaveType.sick,
+    _ => false,
+  };
+
+  Future<void> _openLeaveForm() async {
+    final submit = widget.onSubmitLeave;
+    if (submit == null) return;
+    final exit = await Navigator.of(context).push<LeaveExit>(
+      MaterialPageRoute(
+        builder: (_) => LeaveFormScreen(
+          today: DateTime(_now.year, _now.month, _now.day),
+          firstName: _firstName,
+          onSubmit: submit,
+        ),
+      ),
+    );
+    if (!mounted || exit == null) return;
+    setState(() {
+      _index = exit == LeaveExit.home ? 0 : 1;
+      _filter = _HistoryFilter.all;
+    });
   }
 
   List<Widget> _history() {
@@ -780,7 +860,14 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
           ],
       ];
     }
-    final visible = widget.records.where(_matches).toList();
+    // Presensi dan izin/sakit dalam satu daftar, tanggal terbaru dulu.
+    final entries = <(String, Widget)>[
+      for (final record in widget.records.where(_matches))
+        ('${record['date'] ?? ''}', _recordCard(record)),
+      for (final leave in widget.leaves.where(_leaveMatches))
+        (leaveApiDate(leave.startDate), _leaveCard(leave)),
+    ]..sort((a, b) => b.$1.compareTo(a.$1));
+    final empty = widget.records.isEmpty && widget.leaves.isEmpty;
     return [
       SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -790,7 +877,9 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
             for (final (filter, label) in const [
               (_HistoryFilter.all, 'Semua'),
               (_HistoryFilter.present, 'Hadir'),
-              (_HistoryFilter.open, 'Belum pulang'),
+              (_HistoryFilter.late, 'Terlambat'),
+              (_HistoryFilter.permit, 'Izin'),
+              (_HistoryFilter.sick, 'Sakit'),
             ]) ...[
               FilterPill(
                 label: label,
@@ -805,13 +894,13 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
       const SizedBox(height: 18),
       _monthRecap(),
       const SizedBox(height: 18),
-      if (widget.records.isEmpty)
+      if (empty)
         const EmptyState(
           icon: Icons.event_note_outlined,
           title: 'Belum ada catatan presensi',
           message: 'Catatan akan tampil setelah presensi berhasil disimpan.',
         )
-      else if (visible.isEmpty)
+      else if (entries.isEmpty)
         const GlassCard(
           child: Text(
             'Tidak ada catatan untuk filter ini.',
@@ -822,10 +911,7 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
           ),
         )
       else
-        for (final record in visible) ...[
-          _recordCard(record),
-          const SizedBox(height: 10),
-        ],
+        for (final (_, card) in entries) ...[card, const SizedBox(height: 10)],
       const SizedBox(height: 4),
       const Text(
         'Menampilkan hingga 31 hari yang memiliki catatan terbaru.',
@@ -849,6 +935,32 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
     final weekCount = week
         .where((d) => presentDays.contains(DateFormat('yyyy-MM-dd').format(d)))
         .length;
+    final lateDays = <String>{
+      for (final record in widget.records)
+        if (attendanceTime(record['checkIn']) != null && _isLate(record))
+          '${record['date']}',
+    };
+    LeaveType? leaveOn(DateTime day) =>
+        widget.leaves.where((leave) => leave.covers(day)).firstOrNull?.type;
+    // Hari izin/sakit bulan ini (hari yang tetap presensi tidak dihitung).
+    final monthLeave = {for (final type in LeaveType.values) type: <String>{}};
+    for (final leave in widget.leaves) {
+      for (
+        var day = leave.startDate;
+        !day.isAfter(leave.endDate);
+        day = DateTime(day.year, day.month, day.day + 1)
+      ) {
+        final key = DateFormat('yyyy-MM-dd').format(day);
+        if (key.startsWith(monthPrefix) && !presentDays.contains(key)) {
+          monthLeave[leave.type]!.add(key);
+        }
+      }
+    }
+    final leaveLine = [
+      for (final type in LeaveType.values)
+        if (monthLeave[type]!.isNotEmpty)
+          '${monthLeave[type]!.length} hari ${type.label.toLowerCase()}',
+    ].join(' · ');
     const labels = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum'];
     return GradientCard(
       radius: 28,
@@ -895,6 +1007,17 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
                         color: AppColors.white,
                       ),
                     ),
+                    if (leaveLine.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        leaveLine,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.onCardMuted,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -930,9 +1053,13 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
                     DateFormat('yyyy-MM-dd').format(day),
                   ),
                   today: day == today,
+                  late: lateDays.contains(DateFormat('yyyy-MM-dd').format(day)),
+                  leave: leaveOn(day),
                 ),
             ],
           ),
+          const SizedBox(height: 14),
+          const _Legend(),
         ],
       ),
     );
@@ -981,11 +1108,16 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
     final title = date == null
         ? 'Tanggal tidak tersedia'
         : '${_days[date.weekday - 1]}${today ? ' · hari ini' : ''}';
-    final pill = checkIn != null && checkOut != null
-        ? const TonePill.success(label: 'Lengkap')
-        : checkIn != null
-        ? const TonePill.warning(label: 'Belum pulang')
-        : const TonePill.neutral(label: 'Belum');
+    // Hari dengan presensi masuk saja tetap dihitung hadir.
+    final pill = checkIn == null
+        ? const TonePill.neutral(label: 'Belum')
+        : _isLate(record)
+        ? const TonePill(
+            label: 'Terlambat',
+            foreground: LeaveColors.lateText,
+            background: LeaveColors.lateBg,
+          )
+        : const TonePill.success(label: 'Hadir');
     return GlassCard(
       radius: AppRadius.card,
       padding: const EdgeInsets.all(12),
@@ -1018,6 +1150,67 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
           ),
           const SizedBox(width: 8),
           pill,
+        ],
+      ),
+    );
+  }
+
+  Widget _leaveCard(LeaveRequest leave) {
+    final today = leaveApiDate(leave.startDate) == _day;
+    final title = leave.days == 1
+        ? '${_days[leave.startDate.weekday - 1]}${today ? ' · hari ini' : ''}'
+        : '${leave.days} hari · ${leaveRange(leave.startDate, leave.endDate, monthShort)}';
+    final status = [
+      'Terkirim',
+      if (leave.hasAttachment) '1 lampiran',
+      if (leave.seen) 'dilihat admin',
+    ].join(' · ');
+    return GlassCard(
+      key: ValueKey('leave-${leave.id}'),
+      radius: AppRadius.card,
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        children: [
+          _dateBox(leave.startDate, today),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (leave.summary.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    leave.summary,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.muted,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 2),
+                Text(
+                  status,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: LeaveColors.text(leave.type),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          LeaveTypePill(leave.type),
         ],
       ),
     );
@@ -1468,67 +1661,6 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
 }
 
 /// Bar progres di kartu gradasi: jalur transparan dan kenop putih.
-class _HeroProgress extends StatelessWidget {
-  const _HeroProgress({required this.value});
-
-  final double value;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 18,
-    child: LayoutBuilder(
-      builder: (context, constraints) {
-        const knob = 18.0;
-        final left = (constraints.maxWidth - knob) * value.clamp(0, 1);
-        return Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned(
-              left: 0,
-              right: 0,
-              top: 5,
-              height: 8,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: const Color(0x38FFFFFF),
-                  borderRadius: BorderRadius.circular(99),
-                ),
-              ),
-            ),
-            Positioned(
-              left: 0,
-              top: 5,
-              height: 8,
-              width: left + knob / 2,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: const Color(0xB3FFFFFF),
-                  borderRadius: BorderRadius.circular(99),
-                ),
-              ),
-            ),
-            Positioned(
-              left: left,
-              top: 0,
-              child: Container(
-                width: knob,
-                height: knob,
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.white,
-                  boxShadow: [
-                    BoxShadow(color: Color(0x40FFFFFF), spreadRadius: 5),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    ),
-  );
-}
-
 /// Batang hari di kartu rekap Riwayat.
 /// Bulatan tanggal di rekap mingguan: centang biru bila sudah presensi masuk.
 class _WeekDay extends StatelessWidget {
@@ -1537,15 +1669,20 @@ class _WeekDay extends StatelessWidget {
     required this.date,
     required this.present,
     required this.today,
+    this.late = false,
+    this.leave,
   });
 
   final String label;
   final int date;
   final bool present;
   final bool today;
+  final bool late;
+  final LeaveType? leave;
 
   @override
   Widget build(BuildContext context) {
+    final leave = this.leave;
     final number = Text(
       '$date',
       style: TextStyle(
@@ -1588,7 +1725,7 @@ class _WeekDay extends StatelessWidget {
               height: 18,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: AppColors.accentEnd,
+                color: late ? LeaveColors.lateDot : AppColors.accentEnd,
                 border: Border.all(color: AppColors.white, width: 2),
               ),
               child: const Icon(
@@ -1599,6 +1736,25 @@ class _WeekDay extends StatelessWidget {
             ),
           ),
         ],
+      );
+    } else if (leave != null) {
+      circle = Container(
+        width: 44,
+        height: 44,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: LeaveColors.dot(leave),
+          border: today ? Border.all(color: AppColors.white, width: 2) : null,
+        ),
+        child: Text(
+          '$date',
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+            color: LeaveColors.text(leave),
+          ),
+        ),
       );
     } else if (today) {
       circle = CustomPaint(
@@ -1619,7 +1775,11 @@ class _WeekDay extends StatelessWidget {
     }
     return Semantics(
       label:
-          '$label $date ${present ? 'sudah presensi' : 'belum ada presensi'}',
+          '$label $date ${present
+              ? (late ? 'terlambat' : 'sudah presensi')
+              : leave != null
+              ? leave.label.toLowerCase()
+              : 'belum ada presensi'}',
       excludeSemantics: true,
       child: Column(
         children: [
@@ -1658,4 +1818,43 @@ class _DashedCircle extends CustomPainter {
 
   @override
   bool shouldRepaint(_DashedCircle oldDelegate) => false;
+}
+
+/// Legenda warna di kartu rekap Riwayat.
+class _Legend extends StatelessWidget {
+  const _Legend();
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Wrap(
+      spacing: 12,
+      runSpacing: 6,
+      children: [
+        for (final (color, label) in const [
+          (AppColors.white, 'Hadir'),
+          (LeaveColors.lateDot, 'Terlambat'),
+          (LeaveColors.permitDot, 'Izin'),
+          (LeaveColors.sickDot, 'Sakit'),
+        ])
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+                child: const SizedBox.square(dimension: 9),
+              ),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.onCardSoft,
+                ),
+              ),
+            ],
+          ),
+      ],
+    ),
+  );
 }

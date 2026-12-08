@@ -42,6 +42,7 @@ dependencies:
   flutter_map: ^8.3.2
   latlong2: ^0.9.1
   url_launcher: ^6.3.3
+  shared_preferences: ^2.5.6
 
 dev_dependencies:
   flutter_test:
@@ -79,6 +80,8 @@ flutter:
           weight: 800
   assets:
     - assets/brand/layur-mascot.png
+    - assets/brand/pemprov-jatim.png
+    - assets/brand/dkp-jatim.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:

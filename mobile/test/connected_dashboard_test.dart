@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:si_melayur/screens/participant/connected_dashboard.dart';
 import 'package:si_melayur/services/device_location.dart';
 import 'package:si_melayur/theme/app_theme.dart';
+import 'package:si_melayur/widgets/glass_widgets.dart';
 
 void main() {
   Future<void> show(
@@ -278,11 +279,31 @@ void main() {
     await tester.tap(find.byTooltip('Riwayat'));
     await tester.pumpAndSettle();
     expect(find.text('Masuk 07.40 · Pulang 16.05'), findsOneWidget);
-    expect(find.text('Lengkap'), findsOneWidget);
+    // Filter "Hadir" + legenda kartu rekap; kartu 07.40 berlabel Terlambat.
+    expect(find.text('Hadir'), findsNWidgets(2));
+    expect(find.widgetWithText(TonePill, 'Terlambat'), findsOneWidget);
     expect(find.text('Belum'), findsOneWidget);
-    await tester.tap(find.text('Hadir'));
+    await tester.tap(find.text('Hadir').first);
     await tester.pumpAndSettle();
     expect(find.text('Belum'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('History has no "Belum pulang" status', (tester) async {
+    await show(
+      tester,
+      records: [
+        {
+          'date': '2026-11-06',
+          'checkIn': {'at': '2026-11-06T00:40:00Z'},
+        },
+      ],
+    );
+    await tester.tap(find.byTooltip('Riwayat'));
+    await tester.pumpAndSettle();
+    expect(find.text('Masuk 07.40 · Pulang --.--'), findsOneWidget);
+    expect(find.widgetWithText(TonePill, 'Terlambat'), findsOneWidget);
+    expect(find.textContaining('Belum pulang'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 }
