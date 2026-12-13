@@ -11,6 +11,7 @@ import '../../services/daily_tasks.dart';
 import '../../services/device_location.dart';
 import '../../services/geofence.dart';
 import '../../services/pj_contact.dart';
+import '../../services/reminder_notifications.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
 import '../../widgets/desk_widgets.dart';
@@ -20,6 +21,7 @@ import '../../widgets/today_tasks_ring.dart';
 import '../../widgets/leave_widgets.dart';
 import 'leave_form_screen.dart';
 import 'location_screen.dart';
+import 'notification_screens.dart';
 
 /// Shows only the account and records returned by the server.
 class ConnectedDashboard extends StatefulWidget {
@@ -43,6 +45,7 @@ class ConnectedDashboard extends StatefulWidget {
     this.taskStore,
     this.leaves = const [],
     this.onSubmitLeave,
+    this.reminders,
   });
 
   final Map<String, dynamic> access;
@@ -73,6 +76,9 @@ class ConnectedDashboard extends StatefulWidget {
   /// Kirim izin/sakit; null menyembunyikan tombol Izin / Sakit.
   final Future<LeaveRequest> Function(LeaveDraft draft)? onSubmitLeave;
 
+  /// Pengingat presensi lokal; null menyembunyikan lonceng dan pengaturannya.
+  final ReminderController? reminders;
+
   @override
   State<ConnectedDashboard> createState() => _ConnectedDashboardState();
 }
@@ -96,9 +102,18 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
   DeviceFix? _screenFix;
   Timer? _clock;
 
+  /// Lembar ajakan pengingat sudah dipertimbangkan untuk sesi ini.
+  bool _invited = false;
+
+  ReminderController? get _reminders =>
+      _admin || widget.reminders?.available != true ? null : widget.reminders;
+
   @override
   void initState() {
     super.initState();
+    widget.reminders?.addListener(_remindersChanged);
+    widget.reminders?.opened.addListener(_openedFromNotification);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeInvite());
     // Jam besar di Beranda ikut berjalan; dimatikan saat waktu disuntik (tes).
     if (widget.now == null) {
       _clock = Timer.periodic(const Duration(seconds: 15), (_) {
@@ -108,10 +123,65 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
   }
 
   @override
+  void didUpdateWidget(ConnectedDashboard old) {
+    super.didUpdateWidget(old);
+    if (old.reminders != widget.reminders) {
+      old.reminders?.removeListener(_remindersChanged);
+      old.reminders?.opened.removeListener(_openedFromNotification);
+      widget.reminders?.addListener(_remindersChanged);
+      widget.reminders?.opened.addListener(_openedFromNotification);
+    }
+    if (!old.historyLoaded && widget.historyLoaded) _maybeInvite();
+  }
+
+  @override
   void dispose() {
+    widget.reminders?.removeListener(_remindersChanged);
+    widget.reminders?.opened.removeListener(_openedFromNotification);
     _clock?.cancel();
     super.dispose();
   }
+
+  void _remindersChanged() {
+    if (!mounted) return;
+    setState(() {});
+    _maybeInvite();
+  }
+
+  /// Notifikasi diketuk saat aplikasi berjalan: kembali ke Beranda.
+  void _openedFromNotification() {
+    if (!mounted) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() => _index = 0);
+  }
+
+  /// Sekali setelah login pertama, saat riwayat sudah dimuat.
+  Future<void> _maybeInvite() async {
+    final reminders = _reminders;
+    if (_invited || reminders == null || !widget.historyLoaded) return;
+    if (reminders.settings.asked) return;
+    _invited = true;
+    if (reminders.permitted) {
+      // Izin sudah ada (mis. Android 12 ke bawah): cukup catat.
+      await reminders.answerInvite(enable: false);
+      return;
+    }
+    if (!mounted) return;
+    await showReminderInvite(context, reminders);
+  }
+
+  void _openInbox(ReminderController reminders) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => NotificationInboxScreen(controller: reminders),
+    ),
+  );
+
+  void _openNotificationSettings(ReminderController reminders) =>
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => NotificationSettingsScreen(controller: reminders),
+        ),
+      );
 
   bool get _admin => widget.access['role'] == 'admin';
   DateTime get _now =>
@@ -322,6 +392,14 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
                 ],
               ),
             ),
+            if (_reminders case final reminders?) ...[
+              NotificationBellButton(
+                key: const ValueKey('notif-bell'),
+                controller: reminders,
+                onPressed: () => _openInbox(reminders),
+              ),
+              const SizedBox(width: 8),
+            ],
             RoundIconButton(
               icon: Icons.location_on_outlined,
               tooltip: 'Lihat lokasi kantor',
@@ -1472,6 +1550,51 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
                   icon: const Icon(Icons.chat_rounded, size: 18),
                   label: const Text('WhatsApp'),
                 ),
+            ],
+          ),
+        ),
+      ],
+      if (_reminders case final reminders?) ...[
+        const SizedBox(height: 16),
+        GlassCard(
+          key: const ValueKey('open-notification-settings'),
+          padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+          onTap: () => _openNotificationSettings(reminders),
+          semanticLabel: 'Pengaturan notifikasi',
+          child: Row(
+            children: [
+              const IconBadge(icon: Icons.notifications_none_rounded, size: 42),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Pengaturan notifikasi',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      !reminders.permitted
+                          ? 'Notifikasi HP belum diizinkan'
+                          : reminders.settings.anyOn
+                          ? 'Pengingat presensi aktif'
+                          : 'Semua pengingat dimatikan',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: AppColors.glassChevron,
+              ),
             ],
           ),
         ),
