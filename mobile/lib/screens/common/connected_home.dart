@@ -5,15 +5,25 @@ import 'package:flutter/material.dart';
 import '../../models/leave.dart';
 import '../../services/device_location.dart';
 import '../../services/geofence.dart';
+import '../../services/attendance_reminders.dart';
 import '../../services/laravel_gateway.dart';
+import '../../services/reminder_notifications.dart';
 import '../admin/admin_login_screen.dart';
 import '../admin/admin_shell.dart';
 import '../participant/connected_dashboard.dart';
 import 'login_screen.dart';
 
 class ConnectedHome extends StatefulWidget {
-  const ConnectedHome({super.key, this.gateway, this.watchLocation});
+  const ConnectedHome({
+    super.key,
+    this.gateway,
+    this.watchLocation,
+    this.reminders,
+  });
   final LaravelGateway? gateway;
+
+  /// Pengingat presensi lokal; bawaan memakai notifikasi HP.
+  final ReminderController? reminders;
 
   /// Sumber lokasi; bawaan GPS perangkat. Diganti di pengujian.
   final DeviceFixStream? watchLocation;
@@ -24,6 +34,7 @@ class ConnectedHome extends StatefulWidget {
 
 class _ConnectedHomeState extends State<ConnectedHome> {
   late final _gateway = widget.gateway ?? LaravelGateway();
+  late final _reminders = widget.reminders ?? ReminderController();
   Map<String, dynamic>? _access;
   Map<String, dynamic>? _office;
   List<Map<String, dynamic>> _records = [];
@@ -44,10 +55,12 @@ class _ConnectedHomeState extends State<ConnectedHome> {
   @override
   void dispose() {
     _gateway.close();
+    if (widget.reminders == null) _reminders.dispose();
     super.dispose();
   }
 
   void _clearAccount() {
+    if (_access != null) unawaited(_reminders.clear());
     _access = null;
     _office = null;
     _records = [];
@@ -102,6 +115,23 @@ class _ConnectedHomeState extends State<ConnectedHome> {
         _notice = 'Menampilkan maksimal 200 catatan hari ini.';
       }
     });
+    _syncReminders();
+  }
+
+  /// Jadwalkan ulang pengingat dari data presensi dan izin/sakit terbaru.
+  void _syncReminders() {
+    final access = _access;
+    if (access == null || access['role'] == 'admin') return;
+    unawaited(
+      _reminders.sync(
+        ReminderContext.from(
+          access: access,
+          office: _office,
+          records: _records,
+          leaves: _leaves,
+        ),
+      ),
+    );
   }
 
   /// Kirim izin/sakit dari formulir. Galat diteruskan ke formulir agar
@@ -116,6 +146,7 @@ class _ConnectedHomeState extends State<ConnectedHome> {
             ..._leaves.where((item) => item.id != leave.id),
           ],
         );
+        _syncReminders();
       }
       return leave;
     } on ServiceFailure catch (error) {
@@ -277,6 +308,7 @@ class _ConnectedHomeState extends State<ConnectedHome> {
       onCheckIn: () => _record('checkIn'),
       onCheckOut: () => _record('checkOut'),
       onLogout: _logout,
+      reminders: _reminders,
       lastFix: _lastFix,
       watch: widget.watchLocation,
     );
