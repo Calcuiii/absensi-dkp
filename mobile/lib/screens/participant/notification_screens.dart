@@ -523,19 +523,6 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                     onChanged: (v) => _c.update(s.copyWith(checkOut: v)),
                   ),
                 ]),
-                const SizedBox(height: 10),
-                const _SectionLabel('Lainnya'),
-                _card([
-                  _row(
-                    icon: Icons.description_outlined,
-                    tone: (AppColors.glassSuccessBg, AppColors.glassSuccess),
-                    title: 'Izin / sakit',
-                    subtitle: 'Menyusul: perlu notifikasi dari server',
-                    value: false,
-                    divider: false,
-                    onChanged: null,
-                  ),
-                ]),
                 const SizedBox(height: 12),
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 4),
@@ -858,4 +845,190 @@ class NotificationBellButton extends StatelessWidget {
       );
     },
   );
+}
+
+/// Kartu pengingat di atas layar saat aplikasi sedang terbuka.
+class ReminderBanner extends StatelessWidget {
+  const ReminderBanner({
+    super.key,
+    required this.reminder,
+    required this.onAction,
+    required this.onDismiss,
+  });
+
+  final AttendanceReminder reminder;
+  final VoidCallback onAction, onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final card = _InboxCard(reminder, false);
+    final (icon, tone) = card._look;
+    final late = reminder.kind == ReminderKind.missed;
+    final action = reminder.kind == ReminderKind.checkOut
+        ? 'Presensi pulang'
+        : 'Presensi sekarang';
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeOutCubic,
+          builder: (context, t, child) => Opacity(
+            opacity: t,
+            child: Transform.translate(
+              offset: Offset(0, -24 * (1 - t)),
+              child: child,
+            ),
+          ),
+          child: Dismissible(
+            key: ValueKey('banner-${reminder.id}'),
+            direction: DismissDirection.up,
+            onDismissed: (_) => onDismiss(),
+            child: Material(
+              type: MaterialType.transparency,
+              child: Semantics(
+                container: true,
+                liveRegion: true,
+                child: Container(
+                  key: const ValueKey('reminder-banner'),
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFAFFFFFF),
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: AppColors.white),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x38143278),
+                        blurRadius: 22,
+                        offset: Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _IconTile(icon, size: 38, tone: tone),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Row(
+                              children: [
+                                const Expanded(
+                                  child: Text(
+                                    'SI-MELAYUR · Presensi',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: _soft,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  reminder.time,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: _soft,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  reminder.title,
+                                  style: const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                if (late)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: _redBg,
+                                      borderRadius: BorderRadius.circular(99),
+                                      border: Border.all(color: _redBorder),
+                                    ),
+                                    child: const Text(
+                                      'Terlambat',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                        color: _red,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              reminder.body,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.muted,
+                                height: 1.4,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: [
+                                GradientPillButton(
+                                  key: const ValueKey('banner-action'),
+                                  label: action,
+                                  height: 36,
+                                  fontSize: 12.5,
+                                  onPressed: onAction,
+                                ),
+                                SizedBox(
+                                  height: 36,
+                                  child: TextButton(
+                                    key: const ValueKey('banner-later'),
+                                    style: TextButton.styleFrom(
+                                      backgroundColor: AppColors.glassTint,
+                                      foregroundColor: AppColors.accentEnd,
+                                      shape: const StadiumBorder(),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                      ),
+                                      textStyle: const TextStyle(
+                                        fontFamily: AppTheme.fontFamily,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    onPressed: onDismiss,
+                                    child: const Text('Nanti'),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

@@ -85,7 +85,8 @@ class ConnectedDashboard extends StatefulWidget {
 
 enum _HistoryFilter { all, present, late, permit, sick }
 
-class _ConnectedDashboardState extends State<ConnectedDashboard> {
+class _ConnectedDashboardState extends State<ConnectedDashboard>
+    with WidgetsBindingObserver {
   static const _officeName = 'Kantor DKP Jatim';
   static const _days = [
     'Senin',
@@ -113,6 +114,9 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
     super.initState();
     widget.reminders?.addListener(_remindersChanged);
     widget.reminders?.opened.addListener(_openedFromNotification);
+    widget.reminders?.banner.addListener(_bannerChanged);
+    WidgetsBinding.instance.addObserver(this);
+    if (!_admin) widget.reminders?.setForeground(true);
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybeInvite());
     // Jam besar di Beranda ikut berjalan; dimatikan saat waktu disuntik (tes).
     if (widget.now == null) {
@@ -128,8 +132,12 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
     if (old.reminders != widget.reminders) {
       old.reminders?.removeListener(_remindersChanged);
       old.reminders?.opened.removeListener(_openedFromNotification);
+      old.reminders?.banner.removeListener(_bannerChanged);
+      old.reminders?.setForeground(false);
       widget.reminders?.addListener(_remindersChanged);
       widget.reminders?.opened.addListener(_openedFromNotification);
+      widget.reminders?.banner.addListener(_bannerChanged);
+      if (!_admin) widget.reminders?.setForeground(true);
     }
     if (!old.historyLoaded && widget.historyLoaded) _maybeInvite();
   }
@@ -138,8 +146,48 @@ class _ConnectedDashboardState extends State<ConnectedDashboard> {
   void dispose() {
     widget.reminders?.removeListener(_remindersChanged);
     widget.reminders?.opened.removeListener(_openedFromNotification);
+    widget.reminders?.banner.removeListener(_bannerChanged);
+    widget.reminders?.setForeground(false);
+    WidgetsBinding.instance.removeObserver(this);
+    _banner?.remove();
+    _banner = null;
     _clock?.cancel();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_admin) return;
+    widget.reminders?.setForeground(state == AppLifecycleState.resumed);
+  }
+
+  OverlayEntry? _banner;
+
+  /// Tampilkan atau tutup kartu pengingat di atas semua layar aplikasi.
+  void _bannerChanged() {
+    _banner?.remove();
+    _banner = null;
+    final reminders = widget.reminders;
+    final reminder = reminders?.banner.value;
+    if (!mounted || reminders == null || reminder == null) return;
+    final entry = OverlayEntry(
+      builder: (_) => Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: ReminderBanner(
+            reminder: reminder,
+            onDismiss: reminders.dismissBanner,
+            onAction: () {
+              reminders.dismissBanner();
+              _openedFromNotification();
+            },
+          ),
+        ),
+      ),
+    );
+    _banner = entry;
+    Overlay.of(context, rootOverlay: true).insert(entry);
   }
 
   void _remindersChanged() {
