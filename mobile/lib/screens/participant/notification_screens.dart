@@ -847,8 +847,7 @@ class NotificationBellButton extends StatelessWidget {
   );
 }
 
-/// Kartu pengingat di atas layar saat aplikasi sedang terbuka
-/// (papan desain NotifHeadsUp). Menggantikan notifikasi Android di jam itu.
+/// Kartu pengingat di atas layar saat aplikasi sedang terbuka.
 class ReminderBanner extends StatelessWidget {
   const ReminderBanner({
     super.key,
