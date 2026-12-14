@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show Color;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -218,17 +220,74 @@ class ReminderController extends ChangeNotifier {
   /// Keluar akun: hapus semua jadwal.
   Future<void> clear() async {
     _context = null;
+    _disarm();
+    banner.value = null;
     await scheduler.replaceAll(const []);
   }
 
   Future<void> _reschedule() async {
     final context = _context;
     if (!_loaded || context == null) return;
+    _dropStaleBanner(context);
     await scheduler.replaceAll(
       _permitted
           ? planReminders(now: _clock(), settings: _settings, context: context)
           : const [],
     );
+    if (_foreground) _arm();
+  }
+
+  /// Pengingat yang sedang tampil sebagai kartu di atas layar aplikasi.
+  final banner = ValueNotifier<AttendanceReminder?>(null);
+
+  bool _foreground = false;
+  Timer? _bannerTimer;
+  final _shown = <int>{};
+
+  /// Layar terkunci menghentikan timer kartu. Jadwal Android tetap aktif.
+  void setForeground(bool value) {
+    if (_foreground == value) return;
+    _foreground = value;
+    _arm();
+  }
+
+  void _disarm() {
+    _bannerTimer?.cancel();
+    _bannerTimer = null;
+  }
+
+  void _arm() {
+    _disarm();
+    final context = _context;
+    if (!_foreground || !_loaded || context == null) return;
+    final now = _clock();
+    final next = planReminders(
+      now: now,
+      settings: _settings,
+      context: context,
+      days: 2,
+    ).where((r) => !_shown.contains(r.id)).firstOrNull;
+    if (next == null) return;
+    final wait = next.at.difference(now);
+    _bannerTimer = Timer(wait, () {
+      _shown.add(next.id);
+      banner.value = next;
+      _arm();
+    });
+  }
+
+  void dismissBanner() => banner.value = null;
+
+  /// Kartu "belum presensi" hilang sendiri setelah presensinya tercatat.
+  void _dropStaleBanner(ReminderContext context) {
+    final shown = banner.value;
+    if (shown == null) return;
+    final record = context.recordOn(shown.day);
+    final done = switch (shown.kind) {
+      ReminderKind.checkOut => record['checkOut'] != null,
+      _ => record['checkIn'] != null,
+    };
+    if (done) banner.value = null;
   }
 
   /// Item daftar notifikasi untuk hari ini dan kemarin.
@@ -260,6 +319,8 @@ class ReminderController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disarm();
+    banner.dispose();
     opened.dispose();
     super.dispose();
   }

@@ -8,13 +8,15 @@ import 'package:si_melayur/services/reminder_notifications.dart';
 import 'package:si_melayur/theme/app_theme.dart';
 
 /// Waktu WIB sebagai instan UTC.
-DateTime wib(int day, int hour, [int minute = 0]) => DateTime.utc(
-  2026,
-  12,
-  day,
-  hour,
-  minute,
-).subtract(const Duration(hours: 7));
+DateTime wib(int day, int hour, [int minute = 0, int second = 0]) =>
+    DateTime.utc(
+      2026,
+      12,
+      day,
+      hour,
+      minute,
+      second,
+    ).subtract(const Duration(hours: 7));
 
 Map<String, dynamic> record(int day, {String? checkIn, String? checkOut}) {
   Map<String, dynamic>? sample(String? hhmm) {
@@ -267,14 +269,16 @@ void main() {
       FakeScheduler? scheduler,
       MemoryTaskStore? store,
       List<Map<String, dynamic>> records = const [],
+      DateTime? at,
     }) async {
+      final time = at ?? wib(15, 16, 30);
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final c = ReminderController(
         scheduler: scheduler ?? FakeScheduler(),
         store: store ?? MemoryTaskStore(),
-        clock: () => wib(15, 16, 30),
+        clock: () => time,
       );
       await c.sync(ReminderContext(records: records));
       await tester.pumpWidget(
@@ -289,7 +293,7 @@ void main() {
             records: records,
             historyLoaded: true,
             busy: false,
-            now: wib(15, 16, 30),
+            now: time,
             taskStore: MemoryTaskStore(),
             onRefresh: () {},
             onCheckIn: () {},
@@ -391,6 +395,99 @@ void main() {
             .having((s) => s.checkOut, 'checkOut', false),
       );
     });
+
+    testWidgets('kartu 07.31 tampil dan jadwal Android tetap aktif', (
+      tester,
+    ) async {
+      final scheduler = FakeScheduler(granted: true);
+      final store = MemoryTaskStore()
+        ..values[ReminderSettings.storageKey] = const ReminderSettings(
+          asked: true,
+        ).encode();
+      final c = await pumpDashboard(
+        tester,
+        scheduler: scheduler,
+        store: store,
+        at: wib(14, 7, 30, 30),
+      );
+      final androidSchedule = scheduler.scheduled;
+      expect(labels(androidSchedule).first, '14 07.31 missed');
+      expect(find.byKey(const ValueKey('reminder-banner')), findsNothing);
+      await tester.pump(const Duration(seconds: 28));
+      expect(scheduler.scheduled, same(androidSchedule));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(scheduler.scheduled, same(androidSchedule));
+      expect(find.byKey(const ValueKey('reminder-banner')), findsOneWidget);
+      expect(find.text('Kamu belum presensi masuk'), findsOneWidget);
+      expect(find.text('SI-MELAYUR · Presensi'), findsOneWidget);
+      expect(find.text('Terlambat'), findsOneWidget);
+      expect(find.text('Presensi sekarang'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('banner-later')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('reminder-banner')), findsNothing);
+      expect(c.banner.value, isNull);
+    });
+
+    testWidgets('kartu: Presensi sekarang membuka Beranda', (tester) async {
+      final store = MemoryTaskStore()
+        ..values[ReminderSettings.storageKey] = const ReminderSettings(
+          asked: true,
+        ).encode();
+      await pumpDashboard(
+        tester,
+        scheduler: FakeScheduler(granted: true),
+        store: store,
+        at: wib(14, 7, 14, 50),
+      );
+      await tester.tap(find.byTooltip('Profil'));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpAndSettle();
+      expect(find.text('Jangan lupa presensi masuk'), findsOneWidget);
+      expect(find.text('Terlambat'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('banner-action')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('reminder-banner')), findsNothing);
+      expect(find.text('Halo, Peserta!\nSiap presensi?'), findsOneWidget);
+    });
+
+    for (final secondsBeforeReminder in [30, 2]) {
+      testWidgets('jadwal 07.15 tetap aktif saat layar dikunci '
+          '$secondsBeforeReminder detik sebelumnya', (tester) async {
+        final scheduler = FakeScheduler(granted: true);
+        final store = MemoryTaskStore()
+          ..values[ReminderSettings.storageKey] = const ReminderSettings(
+            asked: true,
+          ).encode();
+        await pumpDashboard(
+          tester,
+          scheduler: scheduler,
+          store: store,
+          at: wib(14, 7, 14, 30),
+        );
+        final androidSchedule = scheduler.scheduled;
+        expect(labels(androidSchedule).first, '14 07.15 checkIn');
+        await tester.pump(Duration(seconds: 30 - secondsBeforeReminder));
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        await tester.pump(Duration(seconds: secondsBeforeReminder + 1));
+        expect(find.byKey(const ValueKey('reminder-banner')), findsNothing);
+        expect(scheduler.scheduled, same(androidSchedule));
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pumpAndSettle();
+        expect(scheduler.scheduled, same(androidSchedule));
+      });
+    }
 
     testWidgets('notifikasi diketuk: kembali ke Beranda', (tester) async {
       final scheduler = FakeScheduler(granted: true);
