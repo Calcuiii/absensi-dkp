@@ -63,11 +63,6 @@ class FakeScheduler implements ReminderScheduler {
   @override
   Future<void> replaceAll(List<AttendanceReminder> reminders) async =>
       scheduled = List.of(reminders);
-
-  final cancelled = <int>[];
-
-  @override
-  Future<void> cancel(int id) async => cancelled.add(id);
 }
 
 void main() {
@@ -401,7 +396,7 @@ void main() {
       );
     });
 
-    testWidgets('kartu di dalam aplikasi menggantikan notifikasi 07.31', (
+    testWidgets('kartu 07.31 tampil dan jadwal Android tetap aktif', (
       tester,
     ) async {
       final scheduler = FakeScheduler(granted: true);
@@ -415,13 +410,14 @@ void main() {
         store: store,
         at: wib(14, 7, 30, 30),
       );
-      // Notifikasi Android 07.31 masih terjadwal untuk saat aplikasi ditutup.
-      expect(labels(scheduler.scheduled).first, '14 07.31 missed');
+      final androidSchedule = scheduler.scheduled;
+      expect(labels(androidSchedule).first, '14 07.31 missed');
       expect(find.byKey(const ValueKey('reminder-banner')), findsNothing);
       await tester.pump(const Duration(seconds: 28));
-      expect(scheduler.cancelled, [2612141]);
+      expect(scheduler.scheduled, same(androidSchedule));
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
+      expect(scheduler.scheduled, same(androidSchedule));
       expect(find.byKey(const ValueKey('reminder-banner')), findsOneWidget);
       expect(find.text('Kamu belum presensi masuk'), findsOneWidget);
       expect(find.text('SI-MELAYUR · Presensi'), findsOneWidget);
@@ -456,9 +452,9 @@ void main() {
       expect(find.text('Halo, Peserta!\nSiap presensi?'), findsOneWidget);
     });
 
-    testWidgets(
-      'aplikasi ke latar belakang: tanpa kartu, jadwal Android pulih',
-      (tester) async {
+    for (final secondsBeforeReminder in [30, 2]) {
+      testWidgets('jadwal 07.15 tetap aktif saat layar dikunci '
+          '$secondsBeforeReminder detik sebelumnya', (tester) async {
         final scheduler = FakeScheduler(granted: true);
         final store = MemoryTaskStore()
           ..values[ReminderSettings.storageKey] = const ReminderSettings(
@@ -468,17 +464,19 @@ void main() {
           tester,
           scheduler: scheduler,
           store: store,
-          at: wib(14, 7, 30, 30),
+          at: wib(14, 7, 14, 30),
         );
+        final androidSchedule = scheduler.scheduled;
+        expect(labels(androidSchedule).first, '14 07.15 checkIn');
+        await tester.pump(Duration(seconds: 30 - secondsBeforeReminder));
         tester.binding.handleAppLifecycleStateChanged(
           AppLifecycleState.inactive,
         );
         tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
         tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-        await tester.pump(const Duration(seconds: 40));
-        expect(scheduler.cancelled, isEmpty);
+        await tester.pump(Duration(seconds: secondsBeforeReminder + 1));
         expect(find.byKey(const ValueKey('reminder-banner')), findsNothing);
-        expect(labels(scheduler.scheduled).first, '14 07.31 missed');
+        expect(scheduler.scheduled, same(androidSchedule));
         tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
         tester.binding.handleAppLifecycleStateChanged(
           AppLifecycleState.inactive,
@@ -487,8 +485,9 @@ void main() {
           AppLifecycleState.resumed,
         );
         await tester.pumpAndSettle();
-      },
-    );
+        expect(scheduler.scheduled, same(androidSchedule));
+      });
+    }
 
     testWidgets('notifikasi diketuk: kembali ke Beranda', (tester) async {
       final scheduler = FakeScheduler(granted: true);

@@ -47,8 +47,6 @@ class _Scheduler implements ReminderScheduler {
   Future<bool> requestPermission() async => granted = true;
   @override
   Future<void> replaceAll(List<AttendanceReminder> reminders) async {}
-  @override
-  Future<void> cancel(int id) async {}
 }
 
 Future<void> _loadFonts(WidgetTester tester) => tester.runAsync(() async {

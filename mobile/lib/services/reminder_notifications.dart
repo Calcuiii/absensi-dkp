@@ -25,9 +25,6 @@ abstract class ReminderScheduler {
 
   /// Ganti seluruh jadwal pengingat dengan [reminders].
   Future<void> replaceAll(List<AttendanceReminder> reminders);
-
-  /// Batalkan satu pengingat (yang dijadwalkan atau sudah tampil).
-  Future<void> cancel(int id);
 }
 
 /// Pengingat lokal lewat flutter_local_notifications. Semua galat plugin
@@ -132,14 +129,6 @@ class LocalReminderScheduler implements ReminderScheduler {
     } catch (error) {
       debugPrint('Jadwal pengingat gagal: $error');
     }
-  }
-
-  @override
-  Future<void> cancel(int id) async {
-    if (await (_ready ?? Future.value(false)) != true) return;
-    try {
-      await _plugin.cancel(id: id);
-    } catch (_) {}
   }
 }
 
@@ -248,36 +237,23 @@ class ReminderController extends ChangeNotifier {
     if (_foreground) _arm();
   }
 
-  // ------------------------------------------------------------------
-  // Kartu pengingat di dalam aplikasi (aplikasi sedang terbuka)
-  // ------------------------------------------------------------------
-
   /// Pengingat yang sedang tampil sebagai kartu di atas layar aplikasi.
   final banner = ValueNotifier<AttendanceReminder?>(null);
 
   bool _foreground = false;
-  final _timers = <Timer>[];
+  Timer? _bannerTimer;
   final _shown = <int>{};
 
-  /// Aplikasi terbuka di layar: pengingat tampil sebagai kartu di dalam
-  /// aplikasi, notifikasi Android untuk jam itu dibatalkan sesaat sebelumnya.
-  /// Saat aplikasi ditutup, jadwal Android dipulihkan.
+  /// Layar terkunci menghentikan timer kartu. Jadwal Android tetap aktif.
   void setForeground(bool value) {
     if (_foreground == value) return;
     _foreground = value;
-    if (value) {
-      _arm();
-    } else {
-      _disarm();
-      unawaited(_reschedule());
-    }
+    _arm();
   }
 
   void _disarm() {
-    for (final timer in _timers) {
-      timer.cancel();
-    }
-    _timers.clear();
+    _bannerTimer?.cancel();
+    _bannerTimer = null;
   }
 
   void _arm() {
@@ -293,20 +269,11 @@ class ReminderController extends ChangeNotifier {
     ).where((r) => !_shown.contains(r.id)).firstOrNull;
     if (next == null) return;
     final wait = next.at.difference(now);
-    final early = wait - const Duration(seconds: 3);
-    _timers
-      ..add(
-        Timer(early.isNegative ? Duration.zero : early, () {
-          unawaited(scheduler.cancel(next.id));
-        }),
-      )
-      ..add(
-        Timer(wait, () {
-          _shown.add(next.id);
-          banner.value = next;
-          _arm();
-        }),
-      );
+    _bannerTimer = Timer(wait, () {
+      _shown.add(next.id);
+      banner.value = next;
+      _arm();
+    });
   }
 
   void dismissBanner() => banner.value = null;
