@@ -47,6 +47,8 @@ class _Scheduler implements ReminderScheduler {
   Future<bool> requestPermission() async => granted = true;
   @override
   Future<void> replaceAll(List<AttendanceReminder> reminders) async {}
+  @override
+  Future<void> cancel(int id) async {}
 }
 
 Future<void> _loadFonts(WidgetTester tester) => tester.runAsync(() async {
@@ -100,7 +102,9 @@ Future<ReminderController> _pump(
   bool granted = true,
   bool asked = true,
   double height = 844,
+  DateTime? at,
 }) async {
+  final time = at ?? _now;
   _phone(tester, height);
   final store = MemoryTaskStore();
   if (asked) {
@@ -111,7 +115,7 @@ Future<ReminderController> _pump(
   final c = ReminderController(
     scheduler: _Scheduler(granted),
     store: store,
-    clock: () => _now,
+    clock: () => time,
   );
   await c.sync(ReminderContext(records: _records));
   await tester.pumpWidget(
@@ -137,7 +141,7 @@ Future<ReminderController> _pump(
         records: _records,
         historyLoaded: true,
         busy: false,
-        now: _now,
+        now: time,
         taskStore: MemoryTaskStore(),
         onRefresh: () {},
         onCheckIn: () {},
@@ -199,5 +203,13 @@ void main() {
     await tester.tap(find.byTooltip('Profil'));
     await tester.pumpAndSettle();
     await _save(tester, '06-profil-pengaturan');
+  }, skip: !_enabled);
+
+  testWidgets('07 kartu di dalam aplikasi', (tester) async {
+    await _loadFonts(tester);
+    await _pump(tester, at: DateTime.utc(2026, 12, 16, 0, 30, 30));
+    await tester.pump(const Duration(seconds: 31));
+    await tester.pumpAndSettle();
+    await _save(tester, '07-kartu-dalam-aplikasi');
   }, skip: !_enabled);
 }

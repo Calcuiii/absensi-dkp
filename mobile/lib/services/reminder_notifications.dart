@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show Color;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -23,6 +25,9 @@ abstract class ReminderScheduler {
 
   /// Ganti seluruh jadwal pengingat dengan [reminders].
   Future<void> replaceAll(List<AttendanceReminder> reminders);
+
+  /// Batalkan satu pengingat (yang dijadwalkan atau sudah tampil).
+  Future<void> cancel(int id);
 }
 
 /// Pengingat lokal lewat flutter_local_notifications. Semua galat plugin
@@ -128,6 +133,14 @@ class LocalReminderScheduler implements ReminderScheduler {
       debugPrint('Jadwal pengingat gagal: $error');
     }
   }
+
+  @override
+  Future<void> cancel(int id) async {
+    if (await (_ready ?? Future.value(false)) != true) return;
+    try {
+      await _plugin.cancel(id: id);
+    } catch (_) {}
+  }
 }
 
 /// Pengaturan dan jadwal pengingat milik peserta yang sedang masuk.
@@ -218,17 +231,96 @@ class ReminderController extends ChangeNotifier {
   /// Keluar akun: hapus semua jadwal.
   Future<void> clear() async {
     _context = null;
+    _disarm();
+    banner.value = null;
     await scheduler.replaceAll(const []);
   }
 
   Future<void> _reschedule() async {
     final context = _context;
     if (!_loaded || context == null) return;
+    _dropStaleBanner(context);
     await scheduler.replaceAll(
       _permitted
           ? planReminders(now: _clock(), settings: _settings, context: context)
           : const [],
     );
+    if (_foreground) _arm();
+  }
+
+  // ------------------------------------------------------------------
+  // Kartu pengingat di dalam aplikasi (aplikasi sedang terbuka)
+  // ------------------------------------------------------------------
+
+  /// Pengingat yang sedang tampil sebagai kartu di atas layar aplikasi.
+  final banner = ValueNotifier<AttendanceReminder?>(null);
+
+  bool _foreground = false;
+  final _timers = <Timer>[];
+  final _shown = <int>{};
+
+  /// Aplikasi terbuka di layar: pengingat tampil sebagai kartu di dalam
+  /// aplikasi, notifikasi Android untuk jam itu dibatalkan sesaat sebelumnya.
+  /// Saat aplikasi ditutup, jadwal Android dipulihkan.
+  void setForeground(bool value) {
+    if (_foreground == value) return;
+    _foreground = value;
+    if (value) {
+      _arm();
+    } else {
+      _disarm();
+      unawaited(_reschedule());
+    }
+  }
+
+  void _disarm() {
+    for (final timer in _timers) {
+      timer.cancel();
+    }
+    _timers.clear();
+  }
+
+  void _arm() {
+    _disarm();
+    final context = _context;
+    if (!_foreground || !_loaded || context == null) return;
+    final now = _clock();
+    final next = planReminders(
+      now: now,
+      settings: _settings,
+      context: context,
+      days: 2,
+    ).where((r) => !_shown.contains(r.id)).firstOrNull;
+    if (next == null) return;
+    final wait = next.at.difference(now);
+    final early = wait - const Duration(seconds: 3);
+    _timers
+      ..add(
+        Timer(early.isNegative ? Duration.zero : early, () {
+          unawaited(scheduler.cancel(next.id));
+        }),
+      )
+      ..add(
+        Timer(wait, () {
+          _shown.add(next.id);
+          banner.value = next;
+          _arm();
+        }),
+      );
+  }
+
+  void dismissBanner() => banner.value = null;
+
+  /// Kartu "belum presensi" hilang sendiri setelah presensinya tercatat.
+  void _dropStaleBanner(ReminderContext context) {
+    final shown = banner.value;
+    if (shown == null) return;
+    final record = context.recordOn(shown.day);
+    final done = switch (shown.kind) {
+      ReminderKind.checkOut => record['checkOut'] != null,
+      _ => record['checkIn'] != null,
+    };
+    if (done) banner.value = null;
   }
 
   /// Item daftar notifikasi untuk hari ini dan kemarin.
@@ -260,6 +352,8 @@ class ReminderController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disarm();
+    banner.dispose();
     opened.dispose();
     super.dispose();
   }
