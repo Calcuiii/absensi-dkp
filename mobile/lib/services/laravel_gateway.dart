@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import '../models/admin_attendance.dart';
 import '../models/admin_office.dart';
 import '../models/leave.dart';
+import 'attendance_schedule.dart';
 
 class AttendanceConfig {
   static const apiUrl = String.fromEnvironment('ATTENDANCE_API_URL');
@@ -43,7 +44,11 @@ class ServiceFailure implements Exception {
 }
 
 class LaravelGateway
-    implements AdminDataSource, LeaveAdminSource, AdminOfficeSource {
+    implements
+        AdminDataSource,
+        LeaveAdminSource,
+        AdminOfficeSource,
+        AdminScheduleSource {
   LaravelGateway({http.Client? client, Uri? endpoint, this.googleLogin})
     : _client = client ?? http.Client(),
       _endpoint = endpoint ?? AttendanceConfig.endpoint;
@@ -163,7 +168,7 @@ class LaravelGateway
     );
   }
 
-  /// Tautan CSV bertanda tangan dari server (berlaku singkat), dibuka di peramban.
+  /// Tautan rekap Excel bertanda tangan untuk seluruh peserta pada tanggal pilihan.
   @override
   Future<Uri> adminExportLink(DateTime date) async {
     final result = await _request(
@@ -178,6 +183,35 @@ class LaravelGateway
   @override
   Future<AdminOffice> adminOffice() async =>
       AdminOffice.fromJson(await _request('GET', '/admin/office'));
+
+  @override
+  Future<AttendanceSchedule> adminSchedule() => _scheduleRequest('GET');
+
+  @override
+  Future<AttendanceSchedule> saveSchedule(AttendanceSchedule hours) =>
+      _scheduleRequest('PUT', hours.toJson());
+
+  Future<AttendanceSchedule> _scheduleRequest(
+    String method, [
+    Map<String, dynamic>? data,
+  ]) async {
+    final response = await _request(
+      method,
+      '/admin/schedule',
+      data: data,
+      statusMessages: const {
+        404: 'Pengaturan jam belum tersedia di server. Hubungi pengelola.',
+        429: 'Terlalu banyak perubahan. Coba lagi sebentar lagi.',
+      },
+    );
+    try {
+      return AttendanceSchedule.fromResponse(response, requireSchedule: true);
+    } on FormatException {
+      throw const ServiceFailure(
+        'Jadwal dari server tidak lengkap. Muat ulang.',
+      );
+    }
+  }
 
   /// Mengaktifkan area baru dalam satu langkah; area lama dicatat server.
   @override

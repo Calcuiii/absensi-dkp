@@ -60,8 +60,9 @@ class _AttendanceDataScreenState extends State<AttendanceDataScreen> {
         title: const Text('Data Presensi'),
         actions: [
           if (!widget.futureDate)
-            IconButton(
-              tooltip: 'Unduh rekap CSV',
+            TextButton.icon(
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              label: const Text('Unduh Excel'),
               onPressed: roster == null || widget.exporting
                   ? null
                   : widget.onExport,

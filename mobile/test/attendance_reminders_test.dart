@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:si_melayur/models/leave.dart';
 import 'package:si_melayur/screens/participant/connected_dashboard.dart';
 import 'package:si_melayur/services/attendance_reminders.dart';
+import 'package:si_melayur/services/attendance_schedule.dart';
 import 'package:si_melayur/services/daily_tasks.dart';
 import 'package:si_melayur/services/reminder_notifications.dart';
 import 'package:si_melayur/theme/app_theme.dart';
@@ -89,7 +90,7 @@ void main() {
       expect(plan[1].title, 'Kamu belum presensi masuk');
     });
 
-    test('sudah masuk: hari ini hanya pengingat pulang 16.00', () {
+    test('sudah masuk: hari ini hanya pengingat pulang 15.30', () {
       final plan = planReminders(
         now: wib(14, 7, 12),
         settings: const ReminderSettings(),
@@ -97,7 +98,7 @@ void main() {
         days: 2,
       );
       expect(labels(plan), [
-        '14 16.00 checkOut',
+        '14 15.30 checkOut',
         '15 07.15 checkIn',
         '15 07.31 missed',
       ]);
@@ -139,12 +140,44 @@ void main() {
         settings: const ReminderSettings(leadMinutes: 30, missed: false),
         context: ReminderContext.from(
           access: const {},
-          office: const {'checkInDeadline': '08:00'},
+          schedule: AttendanceSchedule.fromResponse(const {
+            'office': {'checkInDeadline': '08:00'},
+          }),
         ),
         days: 1,
       );
       expect(labels(plan), ['14 07.30 checkIn']);
       expect(plan.single.body, startsWith('Batas masuk 08.00, tinggal 30'));
+    });
+
+    test('jam pulang mengikuti jadwal baru, status masuk tetap sama', () {
+      final context = ReminderContext.from(
+        access: const {},
+        schedule: AttendanceSchedule.fromResponse(const {
+          'schedule': {'checkInDeadline': '08:00', 'checkOutOpens': '16:15'},
+        }),
+        records: [
+          {...record(14, checkIn: '07.48'), 'checkInDeadline': '07:30'},
+        ],
+      );
+      final plan = planReminders(
+        now: wib(14, 10),
+        settings: const ReminderSettings(),
+        context: context,
+        days: 2,
+      );
+      expect(labels(plan), [
+        '14 16.15 checkOut',
+        '15 07.45 checkIn',
+        '15 08.01 missed',
+      ]);
+      final recorded = inboxItems(
+        now: wib(14, 10),
+        settings: const ReminderSettings(),
+        context: context,
+      ).singleWhere((item) => item.kind == ReminderKind.recordedIn);
+      expect(recorded.body, 'Masuk 07.48, lewat dari batas 07.30.');
+      expect(recorded.late, isTrue);
     });
 
     test('lewati di luar periode magang dan hari izin/sakit', () {
@@ -193,9 +226,9 @@ void main() {
       );
       expect(labels(items), [
         '15 16.10 recordedOut',
-        '15 16.00 checkOut',
+        '15 15.30 checkOut',
         '15 07.05 recordedIn',
-        '14 16.00 checkOut',
+        '14 15.30 checkOut',
         '14 07.48 recordedIn',
         '14 07.31 missed',
         '14 07.15 checkIn',
@@ -227,6 +260,35 @@ void main() {
   });
 
   group('ReminderController', () {
+    test(
+      'sinkronisasi mengganti alarm pulang dan menutup kartu jadwal lama',
+      () async {
+        final scheduler = FakeScheduler(granted: true);
+        final controller = ReminderController(
+          scheduler: scheduler,
+          store: MemoryTaskStore(),
+          clock: () => wib(14, 12),
+        );
+        addTearDown(controller.dispose);
+        final records = [record(14, checkIn: '07.10')];
+        await controller.sync(ReminderContext(records: records));
+        expect(scheduler.scheduled.first.time, '15.30');
+        controller.banner.value = scheduler.scheduled.first;
+        await controller.sync(
+          ReminderContext(
+            records: records,
+            schedule: const AttendanceSchedule(checkOutOpens: '16.00'),
+          ),
+        );
+        expect(controller.banner.value, isNull);
+        expect(scheduler.scheduled.first.time, '16.00');
+        expect(
+          scheduler.scheduled.where((item) => item.time == '15.30'),
+          isEmpty,
+        );
+      },
+    );
+
     test(
       'tanpa izin HP tidak ada jadwal; setelah diizinkan dijadwalkan',
       () async {

@@ -204,15 +204,19 @@ Future<void> showReminderInvite(
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
-    builder: (context) => _InviteSheet(deadline: controller.context.deadline),
+    builder: (context) => _InviteSheet(
+      deadline: controller.context.deadline,
+      checkOutOpens: controller.context.schedule.checkOutOpens,
+    ),
   );
   await controller.answerInvite(enable: enable == true);
 }
 
 class _InviteSheet extends StatelessWidget {
-  const _InviteSheet({required this.deadline});
+  const _InviteSheet({required this.deadline, required this.checkOutOpens});
 
   final String deadline;
+  final String checkOutOpens;
 
   @override
   Widget build(BuildContext context) {
@@ -294,7 +298,7 @@ class _InviteSheet extends StatelessWidget {
             ),
             point(
               Icons.logout_rounded,
-              'Waktunya presensi pulang, $checkOutReminderTime',
+              'Waktunya presensi pulang, $checkOutOpens',
             ),
             const SizedBox(height: 20),
             SizedBox(
@@ -518,7 +522,8 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                     key: const ValueKey('notif-row-checkout'),
                     icon: Icons.logout_rounded,
                     title: 'Pengingat pulang',
-                    subtitle: 'Jam $checkOutReminderTime, kalau belum pulang',
+                    subtitle:
+                        'Jam ${_c.context.schedule.checkOutOpens}, kalau belum pulang',
                     value: s.checkOut,
                     onChanged: (v) => _c.update(s.copyWith(checkOut: v)),
                   ),

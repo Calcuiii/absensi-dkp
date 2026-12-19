@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../models/leave.dart';
 import '../../models/models.dart';
+import '../../services/attendance_schedule.dart';
 import '../../services/daily_tasks.dart';
 import '../../services/device_location.dart';
 import '../../services/geofence.dart';
@@ -36,6 +37,7 @@ class ConnectedDashboard extends StatefulWidget {
     required this.onCheckOut,
     required this.onLogout,
     this.office,
+    this.schedule,
     this.error,
     this.notice,
     this.now,
@@ -51,6 +53,7 @@ class ConnectedDashboard extends StatefulWidget {
   final Map<String, dynamic> access;
   final List<Map<String, dynamic>> records;
   final Map<String, dynamic>? office;
+  final AttendanceSchedule? schedule;
   final bool historyLoaded;
   final bool busy;
   final VoidCallback onRefresh, onCheckIn, onCheckOut, onLogout;
@@ -102,6 +105,7 @@ class _ConnectedDashboardState extends State<ConnectedDashboard>
   _HistoryFilter _filter = _HistoryFilter.all;
   DeviceFix? _screenFix;
   Timer? _clock;
+  bool _wasPaused = false;
 
   /// Lembar ajakan pengingat sudah dipertimbangkan untuk sesi ini.
   bool _invited = false;
@@ -120,7 +124,12 @@ class _ConnectedDashboardState extends State<ConnectedDashboard>
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybeInvite());
     // Jam besar di Beranda ikut berjalan; dimatikan saat waktu disuntik (tes).
     if (widget.now == null) {
-      _clock = Timer.periodic(const Duration(seconds: 15), (_) {
+      var minute = _now.minute;
+      _clock = Timer.periodic(const Duration(seconds: 1), (timer) {
+        final current = _now.minute;
+        // Ganti tombol saat menit berganti, tetap perbarui umur GPS tiap 15 detik.
+        if (current == minute && timer.tick % 15 != 0) return;
+        minute = current;
         if (mounted) setState(() {});
       });
     }
@@ -159,6 +168,14 @@ class _ConnectedDashboardState extends State<ConnectedDashboard>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (_admin) return;
     widget.reminders?.setForeground(state == AppLifecycleState.resumed);
+    if (state == AppLifecycleState.paused) _wasPaused = true;
+    if (state == AppLifecycleState.resumed) {
+      final refresh = _wasPaused && !widget.busy;
+      _wasPaused = false;
+      setState(() {});
+      // Admin dapat mengubah jadwal saat aplikasi berada di latar belakang.
+      if (refresh) widget.onRefresh();
+    }
   }
 
   OverlayEntry? _banner;
@@ -232,8 +249,11 @@ class _ConnectedDashboardState extends State<ConnectedDashboard>
       );
 
   bool get _admin => widget.access['role'] == 'admin';
-  DateTime get _now =>
-      (widget.now ?? DateTime.now()).toUtc().add(const Duration(hours: 7));
+  // Pada versi API sebelumnya, batas tepat waktu hanya ada di data kantor.
+  AttendanceSchedule get _schedule =>
+      widget.schedule ??
+      AttendanceSchedule.fromResponse({'office': widget.office});
+  DateTime get _now => _schedule.nowWib(widget.now);
   String get _day => DateFormat('yyyy-MM-dd').format(_now);
   String get _name =>
       '${widget.access['name'] ?? widget.access['email'] ?? (_admin ? 'Admin' : 'Peserta')}';
@@ -260,15 +280,6 @@ class _ConnectedDashboardState extends State<ConnectedDashboard>
   }
 
   OfficeArea? get _area => OfficeArea.fromJson(widget.office);
-
-  /// Batas jam masuk (WIB). Dipakai dari server bila dikirim; bila belum,
-  /// sama dengan bawaan server (`ATTENDANCE_CHECK_IN_DEADLINE`, 07:30).
-  String get _deadline {
-    final value = widget.office?['checkInDeadline'];
-    return value is String && validTaskTime(value.replaceAll(':', '.'))
-        ? value
-        : '07:30';
-  }
 
   /// Bacaan lokasi terbaru antara layar Lokasi dan presensi terakhir.
   DeviceFix? get _fix {
@@ -297,6 +308,7 @@ class _ConnectedDashboardState extends State<ConnectedDashboard>
     final checkIn = attendanceTime(_today['checkIn']);
     final checkOut = attendanceTime(_today['checkOut']);
     final action = _attendanceAction;
+    final day = _day;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => LocationScreen(
@@ -322,6 +334,11 @@ class _ConnectedDashboardState extends State<ConnectedDashboard>
               ? Icons.login_rounded
               : Icons.logout_rounded,
           onAction: action,
+          timeBlockReason: () {
+            if (!mounted) return 'Sesi berakhir. Silakan masuk kembali.';
+            if (day != _day) return 'Tanggal berganti. Kembali ke Beranda.';
+            return _schedule.blockedReason(_now, checkingOut: checkIn != null);
+          },
         ),
       ),
     );
@@ -516,9 +533,10 @@ class _ConnectedDashboardState extends State<ConnectedDashboard>
     }
     final checkIn = attendanceTime(_today['checkIn']);
     final checkOut = attendanceTime(_today['checkOut']);
-    final late = isLateCheckIn(checkIn, _deadline);
+    final late = _isLate(_today);
+    final blocked = _schedule.blockedReason(_now, checkingOut: checkIn != null);
     return [
-      _heroCard(checkIn, checkOut),
+      _heroCard(checkIn, checkOut, blocked),
       const SizedBox(height: 16),
       Row(
         children: [
@@ -536,7 +554,8 @@ class _ConnectedDashboardState extends State<ConnectedDashboard>
         PillButton(
           label: checkIn == null ? 'Presensi Masuk' : 'Presensi Pulang',
           icon: checkIn == null ? Icons.login_rounded : Icons.logout_rounded,
-          onPressed: _attendanceAction,
+          key: ValueKey(checkIn == null ? 'checkIn' : 'checkOut'),
+          onPressed: blocked == null ? _attendanceAction : null,
         ),
       ],
       const SizedBox(height: 26),
@@ -551,24 +570,31 @@ class _ConnectedDashboardState extends State<ConnectedDashboard>
     ];
   }
 
-  Widget _heroCard(String? checkIn, String? checkOut) {
-    final (status, dot, detail) = checkIn == null
-        ? (
-            'BELUM PRESENSI MASUK',
-            AppColors.sunny,
-            'WIB · batas masuk ${_deadline.replaceAll('.', ':')}',
-          )
-        : checkOut == null
-        ? (
-            'SUDAH PRESENSI MASUK',
-            const Color(0xFF7EE2B8),
-            'WIB · jangan lupa presensi pulang',
-          )
-        : (
-            'PRESENSI HARI INI SELESAI',
-            AppColors.white,
-            'WIB · sampai jumpa besok',
-          );
+  Widget _heroCard(String? checkIn, String? checkOut, String? blocked) {
+    final schedule = _schedule;
+    final deadline = schedule.checkInDeadline;
+    final late = isLateCheckIn(DateFormat('HH.mm').format(_now), deadline);
+    final checkInHint = late
+        ? 'Masuk sekarang tercatat terlambat. Batas masuk ${schedule.lastCheckIn} WIB.'
+        : 'Tepat waktu ${schedule.checkInOpens}–$deadline WIB';
+    final (status, dot, detail) = switch ((checkIn, checkOut)) {
+      (null, _) => (
+        'BELUM PRESENSI MASUK',
+        AppColors.sunny,
+        blocked ?? checkInHint,
+      ),
+      (_, null) => (
+        'SUDAH PRESENSI MASUK',
+        const Color(0xFF7EE2B8),
+        blocked ??
+            'Presensi pulang ${schedule.checkOutOpens}–${schedule.checkOutCloses} WIB',
+      ),
+      _ => (
+        'PRESENSI HARI INI SELESAI',
+        AppColors.white,
+        'WIB · sampai jumpa besok',
+      ),
+    };
     return Semantics(
       container: true,
       label: 'Status presensi hari ini',
@@ -916,8 +942,10 @@ class _ConnectedDashboardState extends State<ConnectedDashboard>
   // RIWAYAT
   // ------------------------------------------------------------------
 
-  bool _isLate(Map<String, dynamic> record) =>
-      isLateCheckIn(attendanceTime(record['checkIn']), _deadline);
+  bool _isLate(Map<String, dynamic> record) => isLateCheckIn(
+    attendanceTime(record['checkIn']),
+    _schedule.deadlineFor(record),
+  );
 
   bool _matches(Map<String, dynamic> record) {
     final checkIn = attendanceTime(record['checkIn']);

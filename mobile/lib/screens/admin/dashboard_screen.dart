@@ -47,7 +47,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         content: Text(
           'Data diambil langsung dari presensi peserta di SI-MELAYUR dan '
           'statusnya dihitung server.\n\n'
-          '${deadline == null || deadline.isEmpty ? 'Batas jam masuk belum dimuat.' : 'Peserta yang masuk sesudah pukul ${deadline.replaceAll(':', '.')} WIB dihitung terlambat.'}'
+          '${deadline == null || deadline.isEmpty ? 'Batas jam masuk belum dimuat.' : 'Saat ini, peserta yang masuk sesudah pukul ${deadline.replaceAll(':', '.')} WIB tercatat terlambat. Perubahan jadwal tidak mengubah status yang sudah tercatat.'}'
           '${roster != null && !roster.permissionsTracked ? '\n\nPencatatan izin/sakit belum tersedia di SI-MELAYUR, sehingga jumlahnya selalu 0.' : ''}',
         ),
         actions: [

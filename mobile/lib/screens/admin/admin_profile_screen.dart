@@ -14,6 +14,7 @@ class AdminProfileScreen extends StatelessWidget {
     this.onLogout,
     this.officeSubtitle,
     this.onOpenOfficeArea,
+    this.onOpenSchedule,
   });
 
   final String name;
@@ -27,6 +28,7 @@ class AdminProfileScreen extends StatelessWidget {
 
   /// Membuka Pengaturan Area Presensi; kosong berarti baris disembunyikan.
   final VoidCallback? onOpenOfficeArea;
+  final VoidCallback? onOpenSchedule;
 
   @override
   Widget build(BuildContext context) {
@@ -42,11 +44,26 @@ class AdminProfileScreen extends StatelessWidget {
             _buildInformationCard(),
             const SizedBox(height: 16),
             if (onOpenOfficeArea != null) ...[
-              _buildOfficeAreaRow(),
-              const SizedBox(height: 24),
-            ] else
-              const SizedBox(height: 8),
-
+              _settingsRow(
+                key: const ValueKey('profile-office-area'),
+                icon: Icons.edit_location_alt_outlined,
+                title: 'Pengaturan Area Presensi',
+                subtitle: officeSubtitle ?? 'Titik acuan dan radius presensi',
+                onTap: onOpenOfficeArea!,
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (onOpenSchedule != null) ...[
+              _settingsRow(
+                key: const ValueKey('profile-schedule'),
+                icon: Icons.schedule_rounded,
+                title: 'Pengaturan Jam Presensi',
+                subtitle: 'Jam masuk, batas tepat waktu, dan jam pulang',
+                onTap: onOpenSchedule!,
+              ),
+              const SizedBox(height: 12),
+            ],
+            const SizedBox(height: 12),
             _buildLogoutButton(context),
           ],
         ),
@@ -126,12 +143,18 @@ class AdminProfileScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildOfficeAreaRow() {
+  Widget _settingsRow({
+    required Key key,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        key: const ValueKey('profile-office-area'),
-        onTap: busy ? null : onOpenOfficeArea,
+        key: key,
+        onTap: busy ? null : onTap,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
           child: Row(
@@ -143,20 +166,16 @@ class AdminProfileScreen extends StatelessWidget {
                   color: AdminColors.paleBlue,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(
-                  Icons.edit_location_alt_outlined,
-                  size: 20,
-                  color: AdminColors.ocean,
-                ),
+                child: Icon(icon, size: 20, color: AdminColors.ocean),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Pengaturan Area Presensi',
-                      style: TextStyle(
+                    Text(
+                      title,
+                      style: const TextStyle(
                         color: AdminColors.navy,
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
@@ -164,7 +183,7 @@ class AdminProfileScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      officeSubtitle ?? 'Titik acuan dan radius presensi',
+                      subtitle,
                       style: const TextStyle(
                         color: AdminColors.muted,
                         fontSize: 12,

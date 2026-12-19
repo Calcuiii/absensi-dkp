@@ -4,14 +4,8 @@ import 'package:intl/intl.dart';
 
 import '../models/leave.dart';
 import '../models/models.dart';
+import 'attendance_schedule.dart';
 import 'daily_tasks.dart';
-
-/// Jam pengingat presensi pulang (WIB). Belum ada jam pulang resmi dari
-/// server, jadi diseragamkan di sini.
-const checkOutReminderTime = '16.00';
-
-/// Batas masuk bawaan bila server tidak mengirim `checkInDeadline`.
-const defaultCheckInDeadline = '07.30';
 
 /// Berapa hari ke depan pengingat dijadwalkan sekaligus. Dijadwal ulang
 /// setiap aplikasi dibuka, setelah presensi, dan setelah pengaturan berubah.
@@ -107,22 +101,21 @@ class ReminderContext {
   const ReminderContext({
     this.records = const [],
     this.leaves = const [],
-    this.deadline = defaultCheckInDeadline,
+    this.schedule = const AttendanceSchedule(),
     this.periodStart,
     this.periodEnd,
   });
 
-  /// Dari respons login (`startDate`/`endDate`) dan data kantor
-  /// (`checkInDeadline`).
+  /// Periode peserta dari login dan jam terbaru dari API presensi.
   factory ReminderContext.from({
     required Map<String, dynamic> access,
-    Map<String, dynamic>? office,
+    AttendanceSchedule schedule = const AttendanceSchedule(),
     List<Map<String, dynamic>> records = const [],
     List<LeaveRequest> leaves = const [],
   }) => ReminderContext(
     records: records,
     leaves: leaves,
-    deadline: normalizeDeadline(office?['checkInDeadline']),
+    schedule: schedule,
     periodStart: _date(access['startDate']),
     periodEnd: _date(access['endDate']),
   );
@@ -130,8 +123,8 @@ class ReminderContext {
   final List<Map<String, dynamic>> records;
   final List<LeaveRequest> leaves;
 
-  /// Batas masuk WIB dengan format `HH.mm`.
-  final String deadline;
+  final AttendanceSchedule schedule;
+  String get deadline => schedule.checkInDeadline;
   final DateTime? periodStart, periodEnd;
 
   Map<String, dynamic> recordOn(String day) =>
@@ -142,12 +135,6 @@ DateTime? _date(Object? value) {
   if (value is! String) return null;
   final date = DateTime.tryParse(value.trim());
   return date == null ? null : DateTime(date.year, date.month, date.day);
-}
-
-String normalizeDeadline(Object? value) {
-  if (value is! String) return defaultCheckInDeadline;
-  final text = value.trim().replaceAll(':', '.');
-  return validTaskTime(text) ? text : defaultCheckInDeadline;
 }
 
 int _minutes(String hhmm) {
@@ -235,20 +222,22 @@ List<AttendanceReminder> _candidates(
             'Batas masuk $label, tinggal ${settings.leadMinutes} menit lagi. '
             'Pastikan sudah di area kantor.',
       ),
-    if (settings.missed && deadline + 1 < 24 * 60)
+    if (settings.missed &&
+        deadline + 1 < _minutes(context.schedule.checkOutOpens))
       AttendanceReminder(
         kind: ReminderKind.missed,
         day: date,
         time: _hhmm(deadline + 1),
         title: 'Kamu belum presensi masuk',
-        body: 'Batas $label sudah lewat. Presensi sekarang tetap tercatat.',
+        body:
+            'Batas $label sudah lewat. Presensi masuk akan tercatat terlambat.',
         late: true,
       ),
     if (settings.checkOut)
       AttendanceReminder(
         kind: ReminderKind.checkOut,
         day: date,
-        time: checkOutReminderTime,
+        time: context.schedule.checkOutOpens,
         title: 'Waktunya presensi pulang',
         body: 'Geser tombol Presensi Pulang sebelum meninggalkan kantor.',
       ),
@@ -319,7 +308,8 @@ List<AttendanceReminder> inboxItems({
       if (sent) result.add(reminder);
     }
     if (checkIn != null) {
-      final late = isLateCheckIn(checkIn, context.deadline);
+      final recordedDeadline = context.schedule.deadlineFor(record);
+      final late = isLateCheckIn(checkIn, recordedDeadline);
       result.add(
         AttendanceReminder(
           kind: ReminderKind.recordedIn,
@@ -327,8 +317,8 @@ List<AttendanceReminder> inboxItems({
           time: checkIn,
           title: 'Presensi masuk tercatat',
           body: late
-              ? 'Masuk $checkIn, lewat dari batas ${context.deadline}.'
-              : 'Masuk $checkIn, sebelum batas ${context.deadline}.',
+              ? 'Masuk $checkIn, lewat dari batas $recordedDeadline.'
+              : 'Masuk $checkIn, tepat waktu.',
           late: late,
         ),
       );

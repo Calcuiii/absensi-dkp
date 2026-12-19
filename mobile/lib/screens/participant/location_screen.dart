@@ -28,6 +28,7 @@ class LocationScreen extends StatefulWidget {
     this.actionLabel,
     this.actionIcon = Icons.login_rounded,
     this.onAction,
+    this.timeBlockReason,
     this.now = DateTime.now,
   });
 
@@ -49,6 +50,9 @@ class LocationScreen extends StatefulWidget {
   final String? actionLabel;
   final IconData actionIcon;
   final VoidCallback? onAction;
+
+  /// Baca ulang selama peta terbuka agar tombol mengikuti pergantian jam.
+  final String? Function()? timeBlockReason;
 
   /// Jam untuk menilai umur bacaan; bisa diganti di tes.
   final DateTime Function() now;
@@ -74,7 +78,9 @@ class _LocationScreenState extends State<LocationScreen>
     WidgetsBinding.instance.addObserver(this);
     _fix = widget.initialFix;
     _ageCheck = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted && _fix != null) setState(() {});
+      if (mounted && (_fix != null || widget.timeBlockReason != null)) {
+        setState(() {});
+      }
     });
     if (_area != null) _locate();
   }
@@ -184,7 +190,7 @@ class _LocationScreenState extends State<LocationScreen>
 
   void _runAction() {
     final action = widget.onAction;
-    if (action == null) return;
+    if (action == null || widget.timeBlockReason?.call() != null) return;
     Navigator.of(context).pop();
     action();
   }
@@ -322,6 +328,7 @@ class _LocationScreenState extends State<LocationScreen>
 
   Widget _panel(DeviceFix? fix, double? distance, GeofenceCheck check) {
     final maxAccuracy = widget.maxAccuracyMeters!;
+    final blocked = widget.timeBlockReason?.call();
     final (icon, fg, bg, title, detail) = _locating && fix == null
         ? (
             Icons.my_location_rounded,
@@ -478,6 +485,18 @@ class _LocationScreenState extends State<LocationScreen>
             ],
           ),
           if (widget.actionLabel != null) ...[
+            if (blocked != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                blocked,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.ink,
+                ),
+              ),
+            ],
             const SizedBox(height: 14),
             PillButton(
               label: widget.actionLabel!,
@@ -485,7 +504,8 @@ class _LocationScreenState extends State<LocationScreen>
               height: 64,
               background: AppColors.glassTint,
               shadow: false,
-              onPressed: widget.onAction == null || !check.canAttend
+              onPressed:
+                  blocked != null || widget.onAction == null || !check.canAttend
                   ? null
                   : _runAction,
             ),

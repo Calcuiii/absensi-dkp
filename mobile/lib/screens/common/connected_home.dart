@@ -6,6 +6,7 @@ import '../../models/leave.dart';
 import '../../services/device_location.dart';
 import '../../services/geofence.dart';
 import '../../services/attendance_reminders.dart';
+import '../../services/attendance_schedule.dart';
 import '../../services/laravel_gateway.dart';
 import '../../services/reminder_notifications.dart';
 import '../admin/admin_login_screen.dart';
@@ -37,6 +38,7 @@ class _ConnectedHomeState extends State<ConnectedHome> {
   late final _reminders = widget.reminders ?? ReminderController();
   Map<String, dynamic>? _access;
   Map<String, dynamic>? _office;
+  AttendanceSchedule _schedule = const AttendanceSchedule();
   List<Map<String, dynamic>> _records = [];
   List<LeaveRequest> _leaves = [];
   bool _canSubmitLeave = false;
@@ -63,6 +65,7 @@ class _ConnectedHomeState extends State<ConnectedHome> {
     if (_access != null) unawaited(_reminders.clear());
     _access = null;
     _office = null;
+    _schedule = const AttendanceSchedule();
     _records = [];
     _leaves = [];
     _canSubmitLeave = false;
@@ -110,6 +113,7 @@ class _ConnectedHomeState extends State<ConnectedHome> {
       _leaves = LeaveRequest.listFrom(leaves);
       _canSubmitLeave = leaves is List;
       _office = office is Map<String, dynamic> ? office : null;
+      _schedule = AttendanceSchedule.fromResponse(result);
       _historyLoaded = true;
       if (result['limited'] == true) {
         _notice = 'Menampilkan maksimal 200 catatan hari ini.';
@@ -126,7 +130,7 @@ class _ConnectedHomeState extends State<ConnectedHome> {
       _reminders.sync(
         ReminderContext.from(
           access: access,
-          office: _office,
+          schedule: _schedule,
           records: _records,
           leaves: _leaves,
         ),
@@ -225,9 +229,18 @@ class _ConnectedHomeState extends State<ConnectedHome> {
     });
   }
 
+  void _checkTime(String stage) {
+    final reason = _schedule.blockedReason(
+      _schedule.nowWib(),
+      checkingOut: stage == 'checkOut',
+    );
+    if (reason != null) throw ServiceFailure(reason);
+  }
+
   Future<void> _record(String stage) => _perform(() async {
     // Ambil area terbaru dulu: admin bisa saja baru mengaktifkan area baru.
     await _refresh();
+    _checkTime(stage);
     final area = OfficeArea.fromJson(_office);
     if (area == null) {
       throw const ServiceFailure(
@@ -241,6 +254,8 @@ class _ConnectedHomeState extends State<ConnectedHome> {
       area,
     );
     if (mounted) setState(() => _lastFix = position);
+    // Menunggu GPS bisa melewati batas waktu. Server memeriksa lagi saat POST.
+    _checkTime(stage);
     requireInsideArea(area, position);
     final result = await _gateway.recordAttendance({
       'stage': stage,
@@ -300,6 +315,7 @@ class _ConnectedHomeState extends State<ConnectedHome> {
       leaves: _leaves,
       onSubmitLeave: _canSubmitLeave ? _submitLeave : null,
       office: _office,
+      schedule: _schedule,
       historyLoaded: _historyLoaded,
       busy: _busy,
       error: _error,

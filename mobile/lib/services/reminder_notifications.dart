@@ -211,6 +211,14 @@ class ReminderController extends ChangeNotifier {
 
   /// Data presensi terbaru: dipanggil setelah login, muat ulang, dan presensi.
   Future<void> sync(ReminderContext context) async {
+    final previous = _context?.schedule;
+    if (previous != null &&
+        (previous.checkInDeadline != context.schedule.checkInDeadline ||
+            previous.checkOutOpens != context.schedule.checkOutOpens)) {
+      _disarm();
+      banner.value = null;
+      _shown.clear();
+    }
     _context = context;
     notifyListeners();
     await load();
@@ -221,6 +229,7 @@ class ReminderController extends ChangeNotifier {
   Future<void> clear() async {
     _context = null;
     _disarm();
+    _shown.clear();
     banner.value = null;
     await scheduler.replaceAll(const []);
   }

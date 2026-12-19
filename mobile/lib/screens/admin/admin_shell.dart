@@ -4,12 +4,14 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../models/admin_attendance.dart';
 import '../../models/admin_office.dart';
 import '../../models/leave.dart';
+import '../../services/attendance_schedule.dart';
 import '../../services/device_location.dart';
 import '../../services/laravel_gateway.dart' show ServiceFailure;
 import 'admin_profile_screen.dart';
 import 'admin_theme.dart';
 import 'admin_widgets.dart';
 import 'attendance_data_screen.dart';
+import 'attendance_schedule_screen.dart';
 import 'dashboard_screen.dart';
 import 'leave_admin.dart';
 import 'office_area_screen.dart';
@@ -103,6 +105,26 @@ class _AdminShellState extends State<AdminShell> {
         ),
       ),
     );
+  }
+
+  Future<void> _openSchedule(AdminScheduleSource source) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => AttendanceScheduleScreen(
+          source: source,
+          onSessionEnded: (message) {
+            Navigator.of(context).popUntil((route) => route.isFirst);
+            widget.onSessionEnded?.call(message);
+          },
+        ),
+      ),
+    );
+    if (!mounted || saved != true) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Jam presensi baru sudah berlaku.')),
+    );
+    _loadToday();
+    if (_pickedDate != null) _loadPicked(_pickedDate!);
   }
 
   String _failure(Object error) {
@@ -281,6 +303,12 @@ class _AdminShellState extends State<AdminShell> {
                     onOpenOfficeArea: widget.officeSource == null
                         ? null
                         : _openOfficeArea,
+                    onOpenSchedule: switch (widget.source) {
+                      final AdminScheduleSource source => () => _openSchedule(
+                        source,
+                      ),
+                      _ => null,
+                    },
                   ),
                 ],
               ),

@@ -278,6 +278,8 @@ class _ParticipantGateway extends LaravelGateway {
 
   @override
   Future<Map<String, dynamic>> loadAttendance() async => {
+    // Jaga waktu uji di dalam jam masuk agar yang diuji benar-benar GPS.
+    'serverTime': '2026-12-03T07:20:00+07:00',
     'records': <Object>[],
     'office': {
       'latitude': _lat,

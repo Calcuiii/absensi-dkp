@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:si_melayur/screens/participant/connected_dashboard.dart';
+import 'package:si_melayur/services/attendance_schedule.dart';
 import 'package:si_melayur/services/device_location.dart';
 import 'package:si_melayur/theme/app_theme.dart';
 import 'package:si_melayur/widgets/glass_widgets.dart';
@@ -16,7 +17,7 @@ void main() {
     List<Map<String, dynamic>> records = const [],
     bool loaded = true,
     String role = 'participant',
-    VoidCallback? onCheckIn,
+    AttendanceSchedule? schedule,
     Map<String, dynamic>? office = const {
       'latitude': -7.328587,
       'longitude': 112.72936,
@@ -74,9 +75,10 @@ void main() {
             records: records,
             historyLoaded: loaded,
             busy: false,
-            now: DateTime.utc(2026, 11, 8, 2),
+            now: schedule == null ? DateTime.utc(2026, 11, 8, 2) : null,
+            schedule: schedule ?? const AttendanceSchedule(),
             onRefresh: () {},
-            onCheckIn: onCheckIn ?? () {},
+            onCheckIn: () {},
             onCheckOut: () {},
             onLogout: () {},
           ),
@@ -192,6 +194,74 @@ void main() {
         capturedAt: DateTime.now(),
       );
 
+  testWidgets('Jam masuk dan status terlambat berganti saat Beranda terbuka', (
+    tester,
+  ) async {
+    var now = DateTime.utc(2026, 11, 7, 21, 59, 59); // 04.59 WIB, 8 November
+    await show(tester, schedule: AttendanceSchedule(clock: () => now));
+    PillButton button() => tester.widget<PillButton>(find.byType(PillButton));
+    expect(button().onPressed, isNull);
+    expect(find.textContaining('dibuka pukul 05.00 WIB'), findsOneWidget);
+    now = now.add(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(button().onPressed, isNotNull);
+    now = DateTime.utc(2026, 11, 8, 0, 30, 59);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('Tepat waktu 05.00–07.30 WIB'), findsOneWidget);
+    now = now.add(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('tercatat terlambat'), findsOneWidget);
+    expect(button().onPressed, isNotNull);
+    now = DateTime.utc(2026, 11, 8, 8, 29, 59);
+    await tester.pump(const Duration(seconds: 1));
+    expect(button().onPressed, isNotNull);
+    now = now.add(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(button().onPressed, isNull);
+    expect(
+      find.textContaining('ditutup sejak pukul 15.30 WIB'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Peta dan Beranda mengizinkan pulang hanya 15.30–18.00 WIB', (
+    tester,
+  ) async {
+    var now = DateTime.utc(2026, 11, 8, 8, 29, 59);
+    await show(
+      tester,
+      schedule: AttendanceSchedule(clock: () => now),
+      locate: () async => fixAt(-7.3286, 112.72936),
+      records: [
+        {
+          'date': '2026-11-08',
+          'checkIn': {'at': '2026-11-08T00:31:00Z'},
+        },
+      ],
+    );
+    PillButton button() => tester.widget<PillButton>(find.byType(PillButton));
+    expect(find.text('Terlambat'), findsWidgets);
+    expect(button().onPressed, isNull);
+    await tester.tap(find.byTooltip('Lihat lokasi kantor'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kamu di dalam area'), findsOneWidget);
+    expect(find.textContaining('dibuka pukul 15.30 WIB'), findsOneWidget);
+    expect(button().onPressed, isNull);
+    now = now.add(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(button().onPressed, isNotNull);
+    now = DateTime.utc(2026, 11, 8, 11, 0, 59);
+    await tester.pump(const Duration(seconds: 1));
+    expect(button().onPressed, isNotNull);
+    now = now.add(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(button().onPressed, isNull);
+    await tester.tap(find.byTooltip('Kembali ke beranda'));
+    await tester.pumpAndSettle();
+    expect(button().onPressed, isNull);
+    expect(find.textContaining('18.00 WIB sudah lewat'), findsOneWidget);
+  });
+
   testWidgets('Location screen shows inside status from the device fix', (
     tester,
   ) async {
@@ -248,18 +318,45 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Beranda memakai tanggal dan jam WIB dari respons server', (
+    tester,
+  ) async {
+    final schedule = AttendanceSchedule.fromResponse({
+      'serverTime': '2026-11-08T05:12:00+07:00',
+      'office': {
+        'checkInOpens': '05:00',
+        'checkOutOpens': '15:30',
+        'checkOutCloses': '18:00',
+      },
+    });
+    await show(
+      tester,
+      schedule: schedule,
+      records: [
+        {
+          'date': '2026-11-07',
+          'checkIn': {'at': '2026-11-07T00:11:00Z'},
+        },
+      ],
+    );
+    expect(find.text('05.12'), findsOneWidget);
+    final button = tester.widget<PillButton>(find.byType(PillButton));
+    expect(button.label, 'Presensi Masuk');
+    expect(button.onPressed, isNotNull);
+  });
+
   testWidgets('Missing office area keeps attendance disabled', (tester) async {
-    var calls = 0;
-    await show(tester, office: null, onCheckIn: () => calls++);
+    await show(tester, office: null);
     expect(find.text('Area presensi belum disiapkan'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Presensi Masuk'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.tap(find.text('Presensi Masuk'));
-    await tester.pump();
-    expect(calls, 0);
+    expect(
+      tester.widget<PillButton>(find.byType(PillButton)).onPressed,
+      isNull,
+    );
   });
 
   testWidgets('History filter hides records without a check-in', (

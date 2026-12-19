@@ -98,7 +98,7 @@ class _Source implements AdminDataSource {
   @override
   Future<Uri> adminExportLink(DateTime date) async {
     exported.add(date);
-    return Uri.parse('https://office.test/export.csv');
+    return Uri.parse('https://office.test/export.xlsx');
   }
 }
 
@@ -176,7 +176,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Data Presensi filters, changes date and exports CSV', (
+  testWidgets('Data Presensi filters, changes date and exports Excel', (
     tester,
   ) async {
     final source = _Source();
@@ -193,10 +193,10 @@ void main() {
     await tester.tap(find.widgetWithText(ChoiceChip, 'Semua'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Unduh rekap CSV'));
+    await tester.tap(find.text('Unduh Excel'));
     await tester.pumpAndSettle();
     expect(source.exported.single, DateTime(2026, 12, 3));
-    expect(opened.single, Uri.parse('https://office.test/export.csv'));
+    expect(opened.single, Uri.parse('https://office.test/export.xlsx'));
 
     await tester.tap(find.text('Ubah'));
     await tester.pumpAndSettle();
@@ -296,7 +296,7 @@ void main() {
     expect(find.text('Jumat, 4 Desember 2026'), findsOneWidget);
     expect(find.text('Peserta Izin Besok'), findsOneWidget);
     expect(find.text('Daftar Peserta'), findsNothing);
-    expect(find.byTooltip('Unduh rekap CSV'), findsNothing);
+    expect(find.text('Unduh Excel'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -348,7 +348,7 @@ void main() {
           },
           '/api/mobile/admin/attendance' => _roster('2026-12-02', []),
           '/api/mobile/admin/attendance/export' => {
-            'url': 'https://evil.test/export.csv',
+            'url': 'https://evil.test/export.xlsx',
           },
           _ => {
             'date': '2026-12-02',
