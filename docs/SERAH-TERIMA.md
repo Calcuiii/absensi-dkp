@@ -1,0 +1,68 @@
+# Serah terima pengembangan SI-MELAYUR
+
+[Beranda](../README.md) · [Persiapan lokal](../SETUP-LOKAL.md) · [API](INTEGRASI-SI-MELAYUR.md)
+
+## Hari pertama
+
+1. Minta akses ke repo [absensi-dkp](https://github.com/Calcuiii/absensi-dkp) dan [KP-DKP](https://github.com/Calcuiii/KP-DKP). Koordinasikan akun uji peserta, akun admin, serta klien OAuth dengan pengelola. Gunakan data fiktif.
+2. Catat commit masing-masing repo dengan `git rev-parse --short HEAD`. Cocokkan fitur dengan tabel versi di bawah.
+3. Ikuti [persiapan lokal](../SETUP-LOKAL.md) dan jalankan satu alur lengkap. Masuk sebagai peserta, catat kehadiran di lingkungan uji, lalu periksa peserta dan tanggal yang sama sebagai admin.
+4. Buat branch sendiri sebelum mengubah kode. Ikuti [aturan repo](../AGENTS.md) dan sertakan langkah reproduksi serta hasil tes pada pull request.
+
+## Versi yang perlu dibedakan
+
+Catatan serah terima 19 Desember 2026. Kolom GitHub merujuk pada commit yang diperiksa saat dokumentasi ini dibuat. Untuk perubahan setelahnya, periksa riwayat repo dan rute server.
+
+| Komponen | Versi yang diperiksa | Cara mengenali |
+| --- | --- | --- |
+| Flutter di GitHub | [`backend` · a89245e](https://github.com/Calcuiii/absensi-dkp/commit/a89245e) | Pengaturan area, izin/sakit, pengingat lokal, pengingat pulang tetap pukul 16.00, label ekspor CSV |
+| Laravel di GitHub | [`main` · 6e9e122](https://github.com/Calcuiii/KP-DKP/commit/6e9e122) | Rute ekspor CSV tersedia. Rute `admin/schedule` belum tersedia. |
+| Rilis jam dan rekap Excel | APK dan Laravel dengan perubahan `feat/rekap-presensi-excel` | Profil admin memiliki pengaturan jam. API menyediakan `admin/schedule`. Rekap berbentuk `.xlsx` dan pengingat pulang mengikuti jadwal. |
+
+**Prioritas sebelum pergantian tim.** Saat inventarisasi, perubahan jam dan Excel masih berada di salinan kerja kedua repo. APK dan pemasangan di server saja tidak cukup untuk membangun ulang rilis tersebut. Minta pemilik perubahan meninjau, menguji, dan menyimpan kode sumber kedua sisi di GitHub dalam commit terpisah. Setelah digabung, catat pasangan commit dan versi APK yang lulus uji.
+
+Label tombol pada APK lama dapat tetap menyebut CSV walaupun server sudah mengirim Excel. Periksa ekstensi dan isi file. Untuk jadwal, pastikan migrasi `2026_12_18_000000_create_mobile_attendance_schedules_table.php` sudah diterapkan di lingkungan yang menjalankan versi baru.
+
+## Daftar uji penerimaan
+
+Gunakan lingkungan uji untuk semua tindakan yang menulis data. Perubahan pin dan jam di produksi memengaruhi peserta berikutnya. Saat memeriksa produksi, cukup baca nilai yang aktif kecuali ada persetujuan khusus.
+
+| Skenario | Hasil yang diharapkan |
+| --- | --- |
+| Peserta aktif dan akun di luar periode | Peserta aktif masuk. Akun di luar periode ditolak. |
+| Peserta melalui akses admin dan sebaliknya | Aplikasi menolak pintu yang salah dan tidak menampilkan data peran lain. |
+| Masuk, kirim ulang, lalu pulang | Tersimpan satu catatan hari itu dengan waktu server. Detail admin cocok dengan riwayat peserta. |
+| Radius uji 2 m, akurasi memadai | 2,00 m diterima dan 2,01 m ditolak pada sampel uji terkontrol. Uji terpisah di HP nyata untuk menilai akurasi GPS. |
+| Lokasi simulasi, sampel usang, akurasi rendah, GPS mati | Presensi tidak tersimpan. Alasan atau langkah pemulihan tampil. |
+| Sakit besok dengan bukti contoh | Admin memilih tanggal besok, melihat catatan dan lampiran tanpa membuat presensi untuk hari mendatang. |
+| Alarm lokal | Periksa izin notifikasi, waktu perangkat, dan jadwal. Pastikan pengingat tidak membuat catatan hadir. |
+| Jadwal admin pada rilis baru | Dengan [jam awal](ARSITEKTUR.md), cek 04.59, 05.00, 07.30, 07.31, 15.29, 15.30, 18.00, dan 18.01 WIB melalui tes server. Perubahan jadwal tidak mengubah status lama. |
+| Rekap pada rilis baru | Buka **Data Presensi → pilih tanggal → Unduh Excel**. Cocokkan total hadir dengan tepat waktu ditambah terlambat. Filter pencarian layar tidak membatasi isi file. Periksa izin dan sakit secara terpisah. |
+
+Untuk tes otomatis Flutter, jalankan `flutter analyze` dan `flutter test` dari `mobile/`. Untuk Laravel, pastikan database pengujian terisolasi lalu jalankan `php artisan test --filter=Mobile` dari KP-DKP. Catat tes yang dilewati dan pengujian HP secara terpisah.
+
+Pada salinan bersih Flutter `a89245e`, analisis tidak menemukan masalah. Sebanyak 115 tes lulus dan 37 dilewati. Pengambilan tangkapan layar memerlukan opsi khusus. Tes integrasi izin memerlukan `LOCAL_E2E_URL` dan `LOCAL_E2E_SECRETS` untuk server lokal. Hasil ini tidak mencakup perubahan jam dan Excel yang masih terpisah.
+
+## Menyiapkan APK
+
+1. Cocokkan versi Flutter dan Laravel. Periksa endpoint HTTPS, ID OAuth, nomor versi di [pubspec.yaml](../mobile/pubspec.yaml), dan sertifikat aplikasi.
+2. Periksa [konfigurasi Gradle](../mobile/android/app/build.gradle.kts). Pada commit acuan, build `release` masih memakai kunci debug. Koordinasikan sertifikat distribusi dan pendaftaran SHA-1 dengan pengelola sebelum rilis resmi. APK dengan sertifikat berbeda tidak bisa langsung memperbarui instalasi lama.
+3. Jalankan dari `mobile/` setelah memeriksa tujuan API di berkas lokal.
+
+```powershell
+flutter build apk --release --dart-define-from-file=attendance-config.local.json
+Get-FileHash -Algorithm SHA256 .\build\app\outputs\flutter-apk\app-release.apk
+```
+
+4. Catat nama APK, versi, kedua commit, checksum, perangkat uji, hasil uji, dan kendala yang tersisa. Simpan artefak di ruang distribusi yang disetujui DKP. Simpan juga versi terakhir yang lulus uji untuk pemulihan.
+
+## Batas akses dan pekerjaan lanjutan
+
+- Konfirmasi cakupan data PJ sebelum memberi akses. Jangan menganggap daftar peserta sudah dibatasi per pembimbing hanya karena layar menampilkan label PJ.
+- Verifikasi fungsi koreksi presensi dari rute dan tes server. Keberadaan file layar koreksi belum membuktikan fitur tersambung.
+- Kelola akses hosting, kunci penandatanganan, dan OAuth melalui pengelola DKP. Tinjau kembali akses anggota yang selesai magang.
+- Jangan commit `.env`, `attendance-config.local.json`, token, keystore, database, APK, bukti sakit, atau rekap peserta. Gunakan data sintetis untuk tangkapan layar. Tinjau `git diff --cached` sebelum commit.
+
+## Catatan Firebase
+
+Folder `functions/`, konfigurasi Firebase, [skrip backend lama](../scripts/start-local-backend.ps1), dan [pengujian integrasi lama](../scripts/test-local-integration.cjs) berasal dari implementasi terdahulu. Simpan sebagai referensi bila diperlukan. Jalur aktif adalah Flutter → Laravel → MySQL. Lihat [arsip Firebase](arsip/firebase/) untuk riwayat keputusan.
