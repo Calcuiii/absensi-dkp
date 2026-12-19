@@ -9,6 +9,8 @@
 /.vscode
 /.zed
 /node_modules
+# Sisa emulator Firebase pada salinan lama, termasuk konfigurasi privat.
+/functions/
 /vendor
 Thumbs.db
 .local-backups/

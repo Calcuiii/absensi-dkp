@@ -16,8 +16,7 @@ $toolPaths = @(
     "$env:JAVA_HOME\bin",
     "$env:ANDROID_HOME\platform-tools",
     "$env:ANDROID_HOME\cmdline-tools\latest\bin",
-    "$env:PUB_CACHE\bin",
-    "$toolRoot\firebase-tools\node_modules\.bin"
+    "$env:PUB_CACHE\bin"
 )
 $env:Path = ($toolPaths -join ';') + ';' + $env:Path
 Write-Host 'Lingkungan SI-MELAYUR aktif untuk terminal ini.'

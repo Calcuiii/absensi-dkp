@@ -40,7 +40,7 @@ class AppColors {
   static const logout = Color(0xFFB42318);
   static const logoutBg = Color(0xFFFDECEA);
 
-  // Nama lama tetap dipakai layar demo dan admin; nilainya diselaraskan.
+  // Alias warna untuk tampilan admin.
   static const navy = accentEnd;
   static const headerSurface = Color(0x2EFFFFFF);
   static const headerLine = Color(0x59FFFFFF);

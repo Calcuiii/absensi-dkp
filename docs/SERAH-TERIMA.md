@@ -15,7 +15,7 @@ Catatan serah terima 19 Desember 2026. Kolom GitHub merujuk pada commit yang dip
 
 | Komponen | Versi yang diperiksa | Cara mengenali |
 | --- | --- | --- |
-| Flutter di GitHub | [`backend` · a89245e](https://github.com/Calcuiii/absensi-dkp/commit/a89245e) | Pengaturan area, izin/sakit, pengingat lokal, pengingat pulang tetap pukul 16.00, label ekspor CSV |
+| Flutter di GitHub | [a89245e](https://github.com/Calcuiii/absensi-dkp/commit/a89245e) sebelum pembersihan repo | Pengaturan area, izin/sakit, pengingat lokal, pengingat pulang tetap pukul 16.00, label ekspor CSV |
 | Laravel di GitHub | [`main` · 6e9e122](https://github.com/Calcuiii/KP-DKP/commit/6e9e122) | Rute ekspor CSV tersedia. Rute `admin/schedule` belum tersedia. |
 | Rilis jam dan rekap Excel | APK dan Laravel dengan perubahan `feat/rekap-presensi-excel` | Profil admin memiliki pengaturan jam. API menyediakan `admin/schedule`. Rekap berbentuk `.xlsx` dan pengingat pulang mengikuti jadwal. |
 
@@ -59,10 +59,19 @@ Get-FileHash -Algorithm SHA256 .\build\app\outputs\flutter-apk\app-release.apk
 ## Batas akses dan pekerjaan lanjutan
 
 - Konfirmasi cakupan data PJ sebelum memberi akses. Jangan menganggap daftar peserta sudah dibatasi per pembimbing hanya karena layar menampilkan label PJ.
-- Verifikasi fungsi koreksi presensi dari rute dan tes server. Keberadaan file layar koreksi belum membuktikan fitur tersambung.
+- Koreksi presensi belum tersedia di alur aktif. Jika fitur ini dikembangkan, sertakan otorisasi admin, riwayat perubahan, dan pengujian server.
 - Kelola akses hosting, kunci penandatanganan, dan OAuth melalui pengelola DKP. Tinjau kembali akses anggota yang selesai magang.
 - Jangan commit `.env`, `attendance-config.local.json`, token, keystore, database, APK, bukti sakit, atau rekap peserta. Gunakan data sintetis untuk tangkapan layar. Tinjau `git diff --cached` sebelum commit.
 
-## Catatan Firebase
+## Salinan lama yang masih memakai branch backend
 
-Folder `functions/`, konfigurasi Firebase, [skrip backend lama](../scripts/start-local-backend.ps1), dan [pengujian integrasi lama](../scripts/test-local-integration.cjs) berasal dari implementasi terdahulu. Simpan sebagai referensi bila diperlukan. Jalur aktif adalah Flutter → Laravel → MySQL. Lihat [arsip Firebase](arsip/firebase/) untuk riwayat keputusan.
+Branch utama sekarang bernama `main`. Jika salinan lokal masih memiliki `backend` dan belum memiliki `main`, gunakan perintah berikut dari root repo. Perintah ini mempertahankan commit lokal. Lewati langkah ini untuk clone baru.
+
+```powershell
+git fetch origin
+git branch -m backend main
+git branch --set-upstream-to=origin/main main
+git remote set-head origin -a
+```
+
+Periksa `git status` sebelum berpindah branch. Jika sudah berada di `main` dan pekerjaan lokal telah tersimpan, jalankan `git pull --ff-only`. Dokumentasi dan implementasi Firebase terdahulu tetap bisa ditelusuri di [riwayat sebelum pembersihan](https://github.com/Calcuiii/absensi-dkp/tree/fa613154c06c928f18056caf513e90808ad8ab6e).

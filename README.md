@@ -31,7 +31,7 @@ Peserta mendaftar melalui web SI-MELAYUR. Setelah diterima, mereka masuk ke apli
 
 ## Menjalankan pemeriksaan awal
 
-Branch utama repo ini bernama **`backend`**, meskipun aplikasi Flutter berada di [`mobile/`](mobile/). API Laravel dan database dikelola di [KP-DKP](https://github.com/Calcuiii/KP-DKP). Untuk memeriksa kode dan menjalankan tes Flutter, cukup siapkan Flutter SDK lalu jalankan dari root repo ini.
+Branch utama adalah **`main`**. Kode Flutter berada di [`mobile/`](mobile/). API Laravel dan database dikelola di [KP-DKP](https://github.com/Calcuiii/KP-DKP). Untuk memeriksa kode dan menjalankan tes Flutter, siapkan Flutter SDK lalu jalankan dari root repo ini.
 
 ```powershell
 Set-Location mobile
@@ -47,5 +47,3 @@ Untuk mencoba login, lanjutkan ke [konfigurasi aplikasi](SETUP-LOKAL.md). Gunaka
 ## Teknologi
 
 Flutter dan Dart menjalankan antarmuka Android. `google_sign_in` menangani login Google, `geolocator` membaca lokasi, dan `flutter_map` menampilkan peta. Laravel memeriksa akses dan menyimpan presensi di MySQL. Pengingat dijadwalkan di perangkat dengan `flutter_local_notifications`.
-
-Dokumen Firebase lama tersedia di [arsip](docs/arsip/firebase/). Aplikasi yang terhubung ke Laravel tidak memerlukan Firebase atau mode demo.

@@ -1,8 +1,0 @@
-{
-  "indexes": [],
-  "fieldOverrides": [{
-    "collectionGroup": "attendances",
-    "fieldPath": "date",
-    "indexes": [{"order": "ASCENDING", "queryScope": "COLLECTION_GROUP"}]
-  }]
-}

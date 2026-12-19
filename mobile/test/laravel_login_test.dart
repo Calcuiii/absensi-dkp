@@ -78,6 +78,36 @@ Future<void> _pumpHome(WidgetTester tester, LoginGateway gateway) async {
 }
 
 void main() {
+  testWidgets('Participant logout closes the session and returns to login', (
+    tester,
+  ) async {
+    final gateway = LoginGateway();
+    await _pumpHome(tester, gateway);
+    await _tapText(tester, 'Masuk dengan Google');
+    gateway.result.complete({
+      'name': 'Peserta Uji',
+      'role': 'participant',
+      'email': 'peserta@example.test',
+    });
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Profil'));
+    await tester.pumpAndSettle();
+    await _tapText(tester, 'Keluar');
+    await tester.pumpAndSettle();
+    expect(find.text('Keluar dari akun?'), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Keluar'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(gateway.signOuts, 1);
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.byType(ConnectedDashboard), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Footer opens the admin door and the back link returns', (
     tester,
   ) async {
