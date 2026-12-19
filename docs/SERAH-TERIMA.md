@@ -9,17 +9,14 @@
 3. Ikuti [persiapan lokal](../SETUP-LOKAL.md) dan jalankan satu alur lengkap. Masuk sebagai peserta, catat kehadiran di lingkungan uji, lalu periksa peserta dan tanggal yang sama sebagai admin.
 4. Buat branch sendiri sebelum mengubah kode. Ikuti [aturan repo](../AGENTS.md) dan sertakan langkah reproduksi serta hasil tes pada pull request.
 
-## Versi yang perlu dibedakan
+## Pengaturan jam dan rekap Excel
 
-Catatan serah terima 19 Desember 2026. Kolom GitHub merujuk pada commit yang diperiksa saat dokumentasi ini dibuat. Untuk perubahan setelahnya, periksa riwayat repo dan rute server.
+Kedua fitur menggunakan pasangan commit berikut. Pada instalasi baru, siapkan Laravel terlebih dahulu, periksa rute dan migrasi, lalu jalankan aplikasi Android.
 
 | Komponen | Versi yang diperiksa | Cara mengenali |
 | --- | --- | --- |
-| Flutter di GitHub | [a89245e](https://github.com/Calcuiii/absensi-dkp/commit/a89245e) sebelum pembersihan repo | Pengaturan area, izin/sakit, pengingat lokal, pengingat pulang tetap pukul 16.00, label ekspor CSV |
-| Laravel di GitHub | [`main` · 6e9e122](https://github.com/Calcuiii/KP-DKP/commit/6e9e122) | Rute ekspor CSV tersedia. Rute `admin/schedule` belum tersedia. |
-| Rilis jam dan rekap Excel | APK dan Laravel dengan perubahan `feat/rekap-presensi-excel` | Profil admin memiliki pengaturan jam. API menyediakan `admin/schedule`. Rekap berbentuk `.xlsx` dan pengingat pulang mengikuti jadwal. |
-
-**Prioritas sebelum pergantian tim.** Saat inventarisasi, perubahan jam dan Excel masih berada di salinan kerja kedua repo. APK dan pemasangan di server saja tidak cukup untuk membangun ulang rilis tersebut. Minta pemilik perubahan meninjau, menguji, dan menyimpan kode sumber kedua sisi di GitHub dalam commit terpisah. Setelah digabung, catat pasangan commit dan versi APK yang lulus uji.
+| Flutter | [bd97869](https://github.com/Calcuiii/absensi-dkp/commit/bd97869a17e728ce3f5bc5170551ab3ec7736446) | Profil admin memuat pengaturan jam. Pengingat pulang mengikuti jadwal. Data Presensi menampilkan tombol Unduh Excel. |
+| Laravel | [b621afe](https://github.com/Calcuiii/KP-DKP/commit/b621afe7d539d041807f68ba264671d40afb7668) | API menyediakan `/api/mobile/admin/schedule` dan rekap harian `.xlsx`. Pastikan ekstensi PHP ZIP aktif. |
 
 Label tombol pada APK lama dapat tetap menyebut CSV walaupun server sudah mengirim Excel. Periksa ekstensi dan isi file. Untuk jadwal, pastikan migrasi `2026_12_18_000000_create_mobile_attendance_schedules_table.php` sudah diterapkan di lingkungan yang menjalankan versi baru.
 
@@ -41,7 +38,7 @@ Gunakan lingkungan uji untuk semua tindakan yang menulis data. Perubahan pin dan
 
 Untuk tes otomatis Flutter, jalankan `flutter analyze` dan `flutter test` dari `mobile/`. Untuk Laravel, pastikan database pengujian terisolasi lalu jalankan `php artisan test --filter=Mobile` dari KP-DKP. Catat tes yang dilewati dan pengujian HP secara terpisah.
 
-Pada salinan bersih Flutter `a89245e`, analisis tidak menemukan masalah. Sebanyak 115 tes lulus dan 37 dilewati. Pengambilan tangkapan layar memerlukan opsi khusus. Tes integrasi izin memerlukan `LOCAL_E2E_URL` dan `LOCAL_E2E_SECRETS` untuk server lokal. Hasil ini tidak mencakup perubahan jam dan Excel yang masih terpisah.
+Pada salinan bersih Flutter `bd97869`, analisis tidak menemukan masalah. Sebanyak 125 tes lulus dan 37 dilewati. Pengambilan tangkapan layar memerlukan opsi khusus. Tes integrasi izin memerlukan `LOCAL_E2E_URL` dan `LOCAL_E2E_SECRETS` untuk server lokal.
 
 ## Menyiapkan APK
 

@@ -15,7 +15,7 @@ Peserta mendaftar melalui web SI-MELAYUR. Setelah diterima, mereka masuk ke apli
 | Melihat status hari ini, lokasi kantor, dan jarak ke titik presensi | Melihat ringkasan harian dan mencari peserta berdasarkan nama |
 | Menggeser tombol presensi masuk dan pulang, lalu memeriksa riwayat | Memeriksa jam, status, dan detail lokasi presensi peserta |
 | Mencatat izin atau sakit, melampirkan bukti, dan menghubungi PJ | Membuka bukti, menandai sudah dilihat, dan memeriksa izin mendatang |
-| Mengatur pengingat di HP dan mencatat tugas harian | Mengatur titik serta radius kantor dan mengunduh rekap per tanggal |
+| Mengatur pengingat di HP dan mencatat tugas harian | Mengatur titik, radius, dan jam presensi serta mengunduh rekap Excel per tanggal |
 
 ## Mulai dari mana?
 
@@ -42,7 +42,7 @@ flutter test
 
 Untuk mencoba login, lanjutkan ke [konfigurasi aplikasi](SETUP-LOKAL.md). Gunakan server dan akun uji. Presensi serta perubahan pengaturan yang dikirim ke server DKP memengaruhi data operasional.
 
-> **Catatan versi.** APK dengan pengaturan jam dan unduhan Excel memerlukan versi Laravel yang sesuai. Jika aplikasi yang dibangun dari GitHub masih menyebut CSV, periksa [perbedaan versi dan langkah verifikasi](docs/SERAH-TERIMA.md) sebelum mengubah kode.
+> **Pemasangan baru.** Pastikan API Laravel sudah memuat migrasi jadwal dan ekstensi PHP ZIP aktif untuk ekspor Excel. Lihat [pasangan versi Flutter dan Laravel](docs/SERAH-TERIMA.md).
 
 ## Teknologi
 

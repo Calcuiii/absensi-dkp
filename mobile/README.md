@@ -21,6 +21,7 @@ flutter run --dart-define-from-file=attendance-config.local.json
 | Titik kantor dan pencarian alamat | [Pengaturan area](lib/screens/admin/office_area_screen.dart) dan [pencarian](lib/services/office_address_search.dart) | [Area kantor](test/office_area_test.dart) |
 | Izin dan sakit | [Formulir peserta](lib/screens/participant/leave_form_screen.dart) dan [pemeriksaan admin](lib/screens/admin/leave_admin.dart) | [Izin dan sakit](test/leave_test.dart) |
 | Monitoring dan unduhan rekap | [Data Presensi](lib/screens/admin/attendance_data_screen.dart) | [Monitoring](test/admin_monitoring_test.dart) |
+| Jam presensi dan pergantian jadwal | [Pengaturan admin](lib/screens/admin/attendance_schedule_screen.dart) dan [aturan waktu WIB](lib/services/attendance_schedule.dart) | [Jadwal admin](test/admin_schedule_test.dart) dan [beranda](test/connected_dashboard_test.dart) |
 | Jadwal notifikasi lokal | [Aturan pengingat](lib/services/attendance_reminders.dart) dan [penjadwalan Android](lib/services/reminder_notifications.dart) | [Pengingat](test/attendance_reminders_test.dart) |
 | Tugas harian | [Penyimpanan lokal](lib/services/daily_tasks.dart) | [Tugas](test/today_tasks_test.dart) |
 
