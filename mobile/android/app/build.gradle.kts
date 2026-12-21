@@ -32,11 +32,19 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("siMelayurRelease") {
+            storeFile = file(System.getenv("SI_MELAYUR_KEYSTORE")
+                ?: "${System.getProperty("user.home")}/.android/si-melayur-release/si-melayur.jks")
+            keyAlias = "simelayur"
+            storePassword = System.getenv("SI_MELAYUR_SIGNING_PASSWORD")
+            keyPassword = storePassword
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("siMelayurRelease")
         }
     }
 }
