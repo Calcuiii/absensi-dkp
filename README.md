@@ -21,6 +21,7 @@ Peserta mendaftar melalui web SI-MELAYUR. Setelah diterima, mereka masuk ke apli
 
 | Kebutuhan | Panduan |
 | --- | --- |
+| Memeriksa APK v1.0.0 build 2 atau memulihkan sertifikat rilis | [Rilis Android](docs/RILIS-ANDROID.md) |
 | Mencoba alur peserta dan admin di HP | [Panduan penggunaan](docs/PENGGUNAAN.md) |
 | Menyiapkan Android Studio, Google OAuth, emulator atau HP | [Persiapan lokal](SETUP-LOKAL.md) |
 | Menemukan layar, layanan, dan tes Flutter | [Peta kode aplikasi](mobile/README.md) |

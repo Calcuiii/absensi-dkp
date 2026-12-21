@@ -42,16 +42,20 @@ Pada salinan bersih Flutter `bd97869`, analisis tidak menemukan masalah. Sebanya
 
 ## Menyiapkan APK
 
+Untuk APK yang diserahkan ke DKP, lihat [identitas build 2, pemeriksaan file, serta pemulihan kunci](RILIS-ANDROID.md). Tim pengembang dapat bekerja dengan build debug tanpa menerima kunci rilis.
+
 1. Cocokkan versi Flutter dan Laravel. Periksa endpoint HTTPS, ID OAuth, nomor versi di [pubspec.yaml](../mobile/pubspec.yaml), dan sertifikat aplikasi.
-2. Periksa [konfigurasi Gradle](../mobile/android/app/build.gradle.kts). Pada commit acuan, build `release` masih memakai kunci debug. Koordinasikan sertifikat distribusi dan pendaftaran SHA-1 dengan pengelola sebelum rilis resmi. APK dengan sertifikat berbeda tidak bisa langsung memperbarui instalasi lama.
-3. Jalankan dari `mobile/` setelah memeriksa tujuan API di berkas lokal.
+2. Build rilis memakai kunci khusus dengan alias `simelayur`. Google Cloud mengenali paket `com.example.si_melayur` melalui klien Android `SI-MELAYUR Android Release` dengan SHA-1 `40:97:21:EF:E2:D5:59:3A:7B:88:5B:32:F0:DC:C0:CF:7E:BA:5E:F4`. Pengguna versi debug perlu mencopot versi lama sekali dan masuk kembali.
+3. Jalankan dari akar repo pada komputer penandatangan. Naikkan nomor build untuk setiap pembaruan setelah build 2.
 
 ```powershell
-flutter build apk --release --dart-define-from-file=attendance-config.local.json
-Get-FileHash -Algorithm SHA256 .\build\app\outputs\flutter-apk\app-release.apk
+.\scripts\build-release.ps1 -BuildNumber 3
+Get-FileHash -Algorithm SHA256 .\mobile\build\app\outputs\flutter-apk\app-release.apk
 ```
 
 4. Catat nama APK, versi, kedua commit, checksum, perangkat uji, hasil uji, dan kendala yang tersisa. Simpan artefak di ruang distribusi yang disetujui DKP. Simpan juga versi terakhir yang lulus uji untuk pemulihan.
+
+Sebelum memindahkan komputer atau menghapus profil Windows, cadangkan `si-melayur.jks` dari `$HOME\.android\si-melayur-release` secara aman. Simpan sandinya secara terpisah di pengelola sandi yang disetujui DKP. Berkas `password.dpapi` terikat pada akun Windows dan komputer asal. Menyalin kedua berkas saja tidak cukup untuk pemulihan di komputer lain. Uji pemulihan dengan mencocokkan sidik jari sertifikat. Jangan menyertakan kunci atau sandi di Git maupun paket APK.
 
 ## Batas akses dan pekerjaan lanjutan
 

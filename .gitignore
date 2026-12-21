@@ -14,3 +14,13 @@
 /vendor
 Thumbs.db
 .local-backups/
+# Kunci Android, cadangan privat dan paket distribusi
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.dpapi
+key.properties
+*.apk
+*.aab
+attendance-config.local.json
