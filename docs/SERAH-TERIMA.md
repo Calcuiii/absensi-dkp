@@ -15,7 +15,7 @@ Kedua fitur menggunakan pasangan commit berikut. Pada instalasi baru, siapkan La
 
 | Komponen | Versi yang diperiksa | Cara mengenali |
 | --- | --- | --- |
-| Flutter | [bd97869](https://github.com/Calcuiii/absensi-dkp/commit/bd97869a17e728ce3f5bc5170551ab3ec7736446) | Profil admin memuat pengaturan jam. Pengingat pulang mengikuti jadwal. Data Presensi menampilkan tombol Unduh Excel. |
+| Flutter | [b9847d5](https://github.com/Calcuiii/absensi-dkp/commit/b9847d51559a04518555a717ee12ee456caef10d) | Profil admin memuat pengaturan jam. Pengingat pulang mengikuti jadwal. Data Presensi menampilkan tombol Unduh Excel. |
 | Laravel | [b621afe](https://github.com/Calcuiii/KP-DKP/commit/b621afe7d539d041807f68ba264671d40afb7668) | API menyediakan `/api/mobile/admin/schedule` dan rekap harian `.xlsx`. Pastikan ekstensi PHP ZIP aktif. |
 
 Label tombol pada APK lama dapat tetap menyebut CSV walaupun server sudah mengirim Excel. Periksa ekstensi dan isi file. Untuk jadwal, pastikan migrasi `2026_12_18_000000_create_mobile_attendance_schedules_table.php` sudah diterapkan di lingkungan yang menjalankan versi baru.
@@ -38,7 +38,7 @@ Gunakan lingkungan uji untuk semua tindakan yang menulis data. Perubahan pin dan
 
 Untuk tes otomatis Flutter, jalankan `flutter analyze` dan `flutter test` dari `mobile/`. Untuk Laravel, pastikan database pengujian terisolasi lalu jalankan `php artisan test --filter=Mobile` dari KP-DKP. Catat tes yang dilewati dan pengujian HP secara terpisah.
 
-Pada salinan bersih Flutter `bd97869`, analisis tidak menemukan masalah. Sebanyak 125 tes lulus dan 37 dilewati. Pengambilan tangkapan layar memerlukan opsi khusus. Tes integrasi izin memerlukan `LOCAL_E2E_URL` dan `LOCAL_E2E_SECRETS` untuk server lokal.
+Pada salinan bersih Flutter `b9847d5`, analisis tidak menemukan masalah. Sebanyak 125 tes lulus dan 37 dilewati. Pengambilan tangkapan layar memerlukan opsi khusus. Tes integrasi izin memerlukan `LOCAL_E2E_URL` dan `LOCAL_E2E_SECRETS` untuk server lokal.
 
 ## Menyiapkan APK
 
@@ -75,4 +75,4 @@ git branch --set-upstream-to=origin/main main
 git remote set-head origin -a
 ```
 
-Periksa `git status` sebelum berpindah branch. Jika sudah berada di `main` dan pekerjaan lokal telah tersimpan, jalankan `git pull --ff-only`. Dokumentasi dan implementasi Firebase terdahulu tetap bisa ditelusuri di [riwayat sebelum pembersihan](https://github.com/Calcuiii/absensi-dkp/tree/fa613154c06c928f18056caf513e90808ad8ab6e).
+Periksa `git status` sebelum berpindah branch. Jika sudah berada di `main` dan pekerjaan lokal telah tersimpan, jalankan `git pull --ff-only`. Dokumentasi dan implementasi Firebase terdahulu tetap bisa ditelusuri di [riwayat sebelum pembersihan](https://github.com/Calcuiii/absensi-dkp/tree/10d04d2059c7668b8b601a11b463ae5c6a22c18f).

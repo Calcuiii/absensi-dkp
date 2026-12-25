@@ -8,7 +8,7 @@
 | --- | --- |
 | Versi | 1.0.0, build 2 |
 | Paket | `com.example.si_melayur` |
-| Kode Flutter dan penandatanganan | [0e419dc](https://github.com/Calcuiii/absensi-dkp/commit/0e419dc) |
+| Kode Flutter dan penandatanganan | [e5ca0bd](https://github.com/Calcuiii/absensi-dkp/commit/e5ca0bd) |
 | Acuan API Laravel untuk jadwal dan Excel | [b621afe](https://github.com/Calcuiii/KP-DKP/commit/b621afe) |
 | Ukuran | 62.550.028 byte |
 | SHA-256 file APK | `62BF588033F71A440BB94127681997BE3FFE47C95FFDF2433328A2AF8537C062` |
